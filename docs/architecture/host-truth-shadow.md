@@ -132,9 +132,15 @@ logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_S
    timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
 
 Revocations: token rotation, `revokeHostCredential`, a membership change, an `auth_epoch` increase
-(owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
-copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
-the stale mark makes the next read go to D1. The session ticket and the session start use the copy
+(owner transfer, host key handover) and a host delete call `#hostChanged`. A Signal home change also
+calls it. In `compare` and `read` this syncs the copy inline (limit 1 s) before the HostState
+invalidation and before the response. If the sync fails, the stale mark makes the next read go to D1.
+
+Before 2026-12-10, `compare` sent these syncs to the background lane. The lane lost about 3% of
+them, and the sweep then counted `repair.host.signal_home` (about 1,500 a day from 2026-12-08). A
+lost sync does not occur in `read`, so that count did not show the risk of `read`. Now `compare`
+syncs as `read` does, and `repair.*` counts only the differences that `read` can also have. The
+session start does not revoke, so its sync stays in the lane in both modes. The session ticket and the session start use the copy
 only through `TICKET_TRUTH_MODE`; see [Ticket truth](#ticket-truth).
 
 Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the
@@ -184,7 +190,7 @@ write the read counters less often and find the cause of the slow reads.
 
 `TRUTH_LOCAL_CACHE` `on` puts a cache of the Workers Cache API (`truth-answers`) in front of two
 object reads in `read` mode: the session read of `SESSION_TRUTH_MODE` and the host credential read
-of `HOST_TRUTH_MODE`. Production and the test environment use `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
+of `HOST_TRUTH_MODE`. Production uses `on` (from 2026-12-08). The test environment uses `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
 the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permits a revoke delay of
 at most 60 s.
 
@@ -212,7 +218,7 @@ Counters (same path as the other read counters): `cache.hit` (the entry answered
 call) and `cache.miss` (no usable entry, the read asked the object). `off` writes neither.
 
 The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
-first. The host read had no shared cache before. The effect on `read.slow` is not measured yet.
+first. The host read had no shared cache before. Before the switch (2026-12-08), 58% of the session reads were `read.slow`: about 30% of the requests come from Brazil, and their objects run in US East locations, about 110 ms away.
 
 ## Backfill
 
@@ -329,7 +335,14 @@ The Worker uses the object answer only when each of these is true:
 4. The session cache change list is loaded, and it shows no change of the caller, of the owner
    sign-in or of the user at or after the AccountLive sync time minus 2 s. A revoke in this isolate is
    seen at once. A revoke in another isolate is seen within one change list poll (30 s).
-5. The D1 bookmark of the client is not newer than the bookmark of the HostState copy.
+5. In `read`: the D1 bookmark of the client is not newer than the bookmark of the HostState copy.
+   A D1 bookmark is for the full database, so each write to any row makes it newer. The copy
+   bookmark changes only when the host syncs. In `compare` this rule is counted (`<route>.newer`) and
+   not applied, so the sampled compare shows whether the copy is correct for these requests. On
+   2026-12-11, 91% of the compared tickets gave `missing`, most of them because of this rule.
+   Revoking writes sync the copy inline or set the stale mark (rules 2 and 3), and an added session
+   or member that the copy does not have gives an answer that is not `valid`. Remove the rule in
+   `read` only when 2 days of `compare` show `extra` 0 and no `diff.*` with `<route>.newer` counts.
 6. For a bound browser sign-in, the caller is the sign-in that owns the remote session.
 7. For a start: the role is allowed, and the copy has exactly one open session for this sign-in.
 
@@ -351,7 +364,7 @@ is `same`, `same.refused`, `same.new`, `missing`, `extra`, `extra.new` or `diff.
 means that the objects accepted a request that D1 refused. It must stay 0 before a switch to `read`.
 In `read`, 1 in `TICKET_TRUTH_SAMPLE` object answers is checked against the D1 primary in the
 background (`ticket.verify.<kind>`). Other kinds: `ticket.valid`, `start.valid`,
-`<route>.fallback.<reason>` and `<route>.slow`.
+`<route>.fallback.<reason>`, `<route>.newer` and `<route>.slow`.
 
 The counters stay in the isolate and go to `host_truth_differences` through `sendTruthCounts`, the
 same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
@@ -479,7 +492,8 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `off` in each environment of `wrangler.jsonc`. The value is `on`, `off`, or a list of
+adds back. It is `list` in production (from 2026-12-07) and `off` in each test environment of
+`wrangler.jsonc`. The value is `on`, `off`, or a list of
 cut names separated by commas:
 
 - **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
@@ -603,8 +617,8 @@ is not `off` and `HOST_STATE` is bound.
 
 | Mode | Behavior |
 | --- | --- |
-| `off` | All environments. The role checks read D1 as before, with the same queries. |
-| `compare` | The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `off` | `env.test` and `env.preview`. The role checks read D1 as before, with the same queries. |
+| `compare` | Production. The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
 | `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
 
 ### Reads that move
@@ -662,8 +676,22 @@ the next role check syncs it inline or refuses.
 The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
 prefix `membership.`:
 
-- `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
-  `stale`, `slow`, `failed`.
+- `membership.compare.<kind>`: `same`, `missing`, `missing.lag`, `missing.new`, `extra`,
+  `extra.lag`, `extra.new`, `diff.id`, `diff.role`, `unsynced`, `stale`, `slow`, `failed`.
+  - When the object and the request D1 read do not agree on the membership (`extra` or `missing`),
+    the compare reads the row from the D1 primary (any status) before it counts.
+  - `extra.lag`: the primary row is active and is the same as the object. The request read a
+    replica that was late.
+  - `extra.new`: the primary row was removed less than 60 s ago. In `compare`, the writer syncs the
+    object in `waitUntil`, so a role check soon after a removal can come before the sync.
+  - `extra`: all other cases, which include a row that the primary does not have.
+  - `missing.lag`: the primary row is not active. The request read a
+    replica that was late, and the object is correct.
+  - `missing.new`: the primary row is active and changed less than 60 s ago. In `compare`, the
+    writer syncs the object in `waitUntil`. In `read`, a membership change syncs the object before
+    the response (`hostChanged` gives `revoking`), so this race does not occur.
+  - `missing`: all other cases, and also a failed primary read. In `read`, this member gets 403.
+  - The gate to `read` is 2 days with `extra` 0, `missing` 0 and no `diff.*`.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
 - `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 
