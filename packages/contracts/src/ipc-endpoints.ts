@@ -597,6 +597,7 @@ import type {
 } from "./ipc-onepassword-connector";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
 import type { PromptCacheTtl, PromptCacheTtlSetting } from "./ipc-prompt-cache";
+import type { PromptSuggestionsSetting } from "./ipc-prompt-suggestions";
 import type {
   DetectedModelServer,
   DiscoverModelsInput,
@@ -1458,6 +1459,10 @@ export const IPC_ENDPOINTS = {
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
     ),
+    getPromptSuggestions: scopedQuery<PromptSuggestionsSetting, "required">()("host-admin:get-prompt-suggestions"),
+    setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
+      "host-admin:set-prompt-suggestions",
+    ),
     getMediaApprovalCredits: scopedQuery<MediaApprovalCreditsSetting, "required">()(
       "host-admin:get-media-approval-credits",
     ),
@@ -1654,6 +1659,9 @@ export const IPC_ENDPOINTS = {
     createServerClaim: request<undefined, ServerClaim>()("hosted-servers:create-server-claim"),
   },
   localServers: {
+    recoveryAvailable: request<undefined, boolean>()("local-servers:recovery-available"),
+    restoreDefault: request<undefined, void>()("local-servers:restore-default"),
+    discardDefault: request<undefined, void>()("local-servers:discard-default"),
     create: request<string, ServerSummary>()("local-servers:create"),
     restart: request<string, void>()("local-servers:restart"),
     delete: request<string, void>()("local-servers:delete"),

@@ -503,6 +503,10 @@ to `LANDING`. The more specific Cloudflare routes serve static files directly. T
 route takes precedence over `/app*`. A query string on `/app` stays in the browser. The browser
 continues to use the same origin for its session cookie and `/api/browser/*` requests.
 
+The production account build uses `@openbot/i18n/source-english` for API messages. It excludes
+the browser translation loader from the server router. The landing site and browser app keep
+the translated catalogs. The combined development server keeps its normal language settings.
+
 The site builds HTML for news, guides, comparisons and provider pages from the public content lists.
 It keeps the home page dynamic for language and referral selection. It gets current prices, public
 listings, credits, referrals and public dashboard link status through the `ACCOUNT` service binding.
@@ -527,6 +531,11 @@ split, first restore the previous account Worker, then remove the new route assi
 `/app`, `/app-preview`, `/join`, `/pricing`, `/guides` and `/health/live` after a change.
 
 `bun run api:deploy` deploys the account service only. It needs the public site Worker in production.
+Before each account deployment, Wrangler builds the objects Worker locally. The deployment script
+checks the tag of the active version. It skips the upload when a single version serves all requests
+and the tag matches the bundle, configuration, migrations and secrets. If the tag is missing or the
+check fails, the script deploys the objects Worker. In both cases, the account Worker binds to it.
+
 The service applies limits per email, per IP, per challenge, and per resend.
 
 Before a site or browser app deployment, CI runs `scripts/keep-previous-assets.ts`. It keeps

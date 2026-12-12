@@ -471,11 +471,16 @@ import {
   INSTANCE_TRANSFER_CHUNK_BYTES,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
+  INSTANCE_TRANSFER_CHUNKS_V1_LIMITS,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import {
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import {
+  INSTANCE_TRANSFER_LARGE_CAPABILITY,
+  INSTANCE_TRANSFER_LARGE_ROUTES,
+} from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_ROUTES,
@@ -561,6 +566,11 @@ import {
   TEAM_PROMPT_DETAIL_CAPABILITY,
   withPromptQuestionDetails,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import {
+  PROMPT_SUGGESTION_CAPABILITY,
+  PROMPT_SUGGESTION_CODECS,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
 import {
   PROVIDER_ACCOUNT_CODE_CAPABILITY,
   PROVIDER_ACCOUNT_CODE_ROUTES,
@@ -862,6 +872,10 @@ import { NearMemberSigning } from "../src/main/near-wallet-service";
 import { NotificationRulesStore } from "../src/main/notification-rules-store";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
+import {
+  createPromptSuggestionsPreferenceStore,
+  promptSuggestionsControl,
+} from "../src/main/prompt-suggestions-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -4033,6 +4047,9 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      promptSuggestions: promptSuggestionsControl(
+        createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
       ),
       claudeCompactWindow,
       contextCompactionSizes,
@@ -13762,6 +13779,56 @@ try {
   }
 
   {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [PROMPT_SUGGESTION_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", PROMPT_SUGGESTION_ROUTES.update, { ...setup, json: { enabled: false } });
+    const after = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "prompt-suggestions.json"), "utf8"));
+    check(
+      "the host advertises prompt-suggestion-v1 to a protocol 10 peer only, next message suggestions are on by default, and an admin turns them off, which the host saves",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(PROMPT_SUGGESTION_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(PROMPT_SUGGESTION_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(after.body, { enabled: false }) &&
+        PROMPT_SUGGESTION_CODECS.get(PROMPT_SUGGESTION_ROUTES.update)?.response(200, off.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }),
+      [summary(compatibility), summary(before), summary(off), summary(after)],
+    );
+    const member = await call("POST", PROMPT_SUGGESTION_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: true },
+    });
+    const memberRead = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, {
+      ...setup,
+      token: bobToken,
+      json: {},
+    });
+    const noCapability = await call("POST", PROMPT_SUGGESTION_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: true },
+    });
+    const unchanged = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", PROMPT_SUGGESTION_ROUTES.update, { ...setup, json: { enabled: true } });
+    check(
+      "a member cannot read or set the suggestion switch (403), a client without prompt-suggestion-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.promptSuggestionsUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }),
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
+    );
+  }
+
+  {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V9, capabilities: [CLAUDE_COMPACT_WINDOW_CAPABILITY] };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -17236,7 +17303,7 @@ try {
     });
     const member = await partsCall(bobToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, begin);
     const tooLarge = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, {
-      size: INSTANCE_TRANSFER_LIMITS.archiveBytes + 1,
+      size: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes + 1,
       sha256: begin.sha256,
     });
     check(
@@ -17246,6 +17313,41 @@ try {
         errorIs(tooLarge, 400, sourceText("error.import.transferTooLarge")) &&
         uploads().length === 0,
       [summary(unsupported), summary(member), summary(tooLarge)],
+    );
+
+    const largeCapabilities = [...capabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY];
+    const largeCall = (token: string, path: string, json: unknown) =>
+      call("POST", path, { token, json, capabilities: largeCapabilities });
+    const overTwoGiB = { size: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes + 1, sha256: begin.sha256 };
+    const largeUnsupported = await partsCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeMember = await largeCall(bobToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeOverLimit = await largeCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, {
+      size: INSTANCE_TRANSFER_LIMITS.archiveBytes + 1,
+      sha256: begin.sha256,
+    });
+    const largeStarted = await largeCall(adaToken, INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin, overTwoGiB);
+    const largeUploadId = field(largeStarted.body, "uploadId");
+    const largeAborted =
+      typeof largeUploadId === "string"
+        ? await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadAbort, { uploadId: largeUploadId })
+        : null;
+    check(
+      "large transfers: the upload start needs instance-transfer-large-v1 and an owner or admin, takes a file over 2 GiB and refuses a file over 64 GiB",
+      errorIs(largeUnsupported, 400, sourceText("error.team.instanceTransferUnsupported")) &&
+        errorIs(largeMember, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(largeOverLimit, 400, sourceText("error.import.transferOverLimit")) &&
+        ((largeStarted.status === 200 &&
+          field(largeStarted.body, "chunkBytes") === INSTANCE_TRANSFER_CHUNK_BYTES &&
+          largeAborted?.status === 200) ||
+          errorIs(largeStarted, 400, sourceText("error.import.transferNoSpace"))) &&
+        uploads().length === 0,
+      [
+        summary(largeUnsupported),
+        summary(largeMember),
+        summary(largeOverLimit),
+        summary(largeStarted),
+        largeAborted && summary(largeAborted),
+      ],
     );
 
     const started = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, begin);
@@ -17430,6 +17532,87 @@ try {
     const fullCopyPreferences = field(fullCopyManifest, "serverPreferences");
     const chunksExport = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin, fullCopyInput);
     const chunksManifest = chunksExport.status === 200 ? await exportedManifest(chunksExport) : null;
+    const largeExportUnsupported = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: adaToken,
+      json: fullCopyInput,
+      capabilities: fullCopyCapabilities,
+    });
+    const largeExportMember = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: bobToken,
+      json: fullCopyInput,
+      capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+    });
+    const largeExport = await call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+      token: adaToken,
+      json: fullCopyInput,
+      capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+    });
+    const largeManifest = largeExport.status === 200 ? await exportedManifest(largeExport) : null;
+    check(
+      "large transfers: the export start needs instance-transfer-large-v1 and an owner or admin, and gives the same file as the full copy route",
+      errorIs(largeExportUnsupported, 400, sourceText("error.team.instanceTransferUnsupported")) &&
+        errorIs(largeExportMember, 403, sourceText("error.team.adminRequired")) &&
+        largeExport.status === 200 &&
+        field(field(largeManifest, "serverPreferences"), "timezone") === "Europe/Warsaw" &&
+        uploads().length === 0,
+      [summary(largeExportUnsupported), summary(largeExportMember), summary(largeExport)],
+    );
+    const largeBegin = (json: typeof fullCopyInput = fullCopyInput) =>
+      call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+        token: adaToken,
+        json,
+        capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+      });
+    const [firstBegin, repeatedBegin] = await Promise.all([largeBegin(), largeBegin()]);
+    const joinedId = field(firstBegin.body, "exportId");
+    const retryBegin = await largeBegin();
+    const retryPart = typeof joinedId === "string" ? await readPart(adaToken, joinedId, 0) : null;
+    const afterReadBegin = await largeBegin();
+    const afterReadId = field(afterReadBegin.body, "exportId");
+    if (typeof afterReadId === "string")
+      await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: afterReadId });
+    const otherInput = { ...fullCopyInput, includeServerPreferences: false };
+    const [otherBegin, queuedBegin, queuedRetryBegin] = await Promise.all([
+      largeBegin(otherInput),
+      largeBegin(),
+      largeBegin(),
+    ]);
+    const queuedId = field(queuedBegin.body, "exportId");
+    for (const exportId of [field(otherBegin.body, "exportId"), queuedId])
+      if (typeof exportId === "string")
+        await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId });
+    check(
+      "large transfers: two same export starts that wait for another export of the same admin give one export and do not write two",
+      otherBegin.status === 200 &&
+        queuedBegin.status === 200 &&
+        queuedRetryBegin.status === 200 &&
+        typeof queuedId === "string" &&
+        field(queuedRetryBegin.body, "exportId") === queuedId &&
+        uploads().length === 0,
+      [summary(otherBegin), summary(queuedBegin), summary(queuedRetryBegin)],
+    );
+    check(
+      "large transfers: a retried export start after the export is ready and before a part is read gives that export, and a start after a part read makes a new export",
+      retryBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(retryBegin.body, "exportId") === joinedId &&
+        retryPart !== null &&
+        retryPart.bytes.length > 0 &&
+        afterReadBegin.status === 200 &&
+        typeof afterReadId === "string" &&
+        afterReadId !== joinedId &&
+        uploads().length === 0,
+      [summary(retryBegin), summary(afterReadBegin)],
+    );
+    check(
+      "large transfers: a repeated export start from the same admin while the export is in progress waits for that export and does not start a second one",
+      firstBegin.status === 200 &&
+        repeatedBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(repeatedBegin.body, "exportId") === joinedId &&
+        uploads().length === 0,
+      [summary(firstBegin), summary(repeatedBegin)],
+    );
     const applyInput = {
       token: "no-such-token",
       keys: [],
