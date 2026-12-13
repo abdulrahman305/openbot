@@ -1,8 +1,11 @@
 # Host D1
 
-Status: the database exists and is empty. The Worker has the copy setting `HOST_D1_MODE` (see
-[Dual write](#dual-write)). It is `off` in every environment, so the capture on the main D1 stays off
-and nothing reads or writes `HOST_DB`. The main D1 (`openbot-auth`, binding `DB`) stays the only
+Status: production selects the mode `shadow` with the member `host-d1-shadow` of
+`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). After the deploy, the cron turns the capture on the main
+D1 on, backfills `openbot-hosts` and copies the captured changes to it. No request reads `HOST_DB`.
+`env.test` and `env.preview` set `HOST_D1_MODE` to `off`. Each request has a D1 session for
+`HOST_DB` with its own bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)),
+but no request statement uses it yet. The main D1 (`openbot-auth`, binding `DB`) stays the only
 source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
@@ -121,7 +124,7 @@ that `0103_apps_d1_capture.sql` has. The `closed` column is there for them. The 
 
 `apps/auth-api/src/server/host-d1-tables.ts` gives the shared engine the prefix `host`, the 23 tables
 with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the
-engine sets `enabled` to 1, and only when `HOST_D1_MODE` is not `off` (see [Dual write](#dual-write)).
+engine sets `enabled` to 1, and only when the host D1 mode is not `off` (see [Mode](#mode)).
 
 ### Writes that other triggers and foreign keys make
 
@@ -159,13 +162,32 @@ migrations to a local main D1 and a local `openbot-hosts`, and writes
 - A revoke of an `auth_sessions` row records the `remote_sessions` change.
 - The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
   0 calls to `HOST_DB`.
-- `tickHostD1` with `HOST_D1_MODE` `write`, `read`, `compare` or an unknown value runs as `off`, and
-  `shadow` with no `HOST_DB` runs as `off`.
-- `tickHostD1` in mode `shadow`, with `HOST_D1_BACKFILL_ROWS` 3, turns the capture on and backfills
-  all 23 tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the
-  main D1, and the truth stays `main`.
+- These settings run as `off`: the cron turns the capture off, the request path keeps the main D1
+  handle, and nothing calls `HOST_DB`:
+  - `HOST_D1_MODE` `write`, `read` or an unknown value.
+  - `TRUTH_ADD_BACK_CUTS` with `host-d1-write`, `host-d1-read`, `on`, both `host-d1-shadow` and
+    `host-d1-compare`, or the production value without `host-d1-shadow`.
+  - `HOST_D1_MODE` `off` with the production `TRUTH_ADD_BACK_CUTS`, and `HOST_D1_MODE` `read` with
+    `host-d1-compare`.
+  - `shadow` with no `HOST_DB`.
+- `truthAddBackCuts` gives the same 16 cuts for the production `TRUTH_ADD_BACK_CUTS` (read from
+  `wrangler.jsonc`) with and without `host-d1-shadow`.
+- `HOST_D1_MODE` takes precedence over `TRUTH_ADD_BACK_CUTS`. An empty `HOST_D1_MODE` uses
+  `TRUTH_ADD_BACK_CUTS`.
+- The production `TRUTH_ADD_BACK_CUTS` selects `shadow`, and the request path keeps the main D1
+  handle. With `HOST_D1_BACKFILL_ROWS` 3, `tickHostD1` turns the capture on and backfills all 23
+  tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the main
+  D1, and the truth stays `main`.
 - After the backfill, an insert, an update and a delete on the main D1 go to `HOST_DB` in the next
   run, and the outbox is empty.
+- `host-d1-compare` selects `compare`. The request path gets the same sampled handle for each
+  request in one isolate. With `HOST_D1_COMPARE_SAMPLE` 1, a read of only host tables goes into
+  `host_d1_compare_pending`, and a join with `users` does not.
+- In `compare`, the next cron run compares the queued reads and finds 0 differences. After a change
+  of one row on `HOST_DB` only, it finds 1 difference and keeps it in `host_d1_compare_differences`.
+  The request path still reads the main D1 row, and the truth stays `main`.
+- `checkHostD1` (`api:host-d1:check`) on the local databases shows truth `main`, the capture on, 23
+  tables backfilled, `settled` true, and `same` false with 1 difference.
 - Mode `off` after `shadow` turns the capture off. A later write gives 0 change rows, and the run
   makes 0 calls to `HOST_DB`.
 
@@ -215,25 +237,48 @@ The changed checks that no E2E path reaches are in [Not confirmed](#not-confirme
 
 ### Mode
 
-`HOST_D1_MODE` (`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts`) uses the parser of the other
-split databases (`d1SplitMode`). In this step it has 2 values:
+`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts` selects the mode in this order:
+
+1. `HOST_D1_MODE`, when it is set and not empty. `env.test` and `env.preview` set it to `off`.
+2. Else the member `host-d1-shadow` or `host-d1-compare` of `TRUTH_ADD_BACK_CUTS`
+   (`truthAddBackHostD1Mode` in `truth-add-back-cuts.ts`). When the list has both members, the mode
+   is `off`.
+3. Else `off`.
+
+With no `HOST_DB` binding, the mode is `off`. The value goes through the parser of the other split
+databases (`d1SplitMode`), and the host split accepts only these values:
 
 | Value | Effect |
 | --- | --- |
 | `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
-| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. Nothing reads `HOST_DB`. The truth stays `main`. |
+| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. No request reads `HOST_DB`. The truth stays `main`. |
+| `compare` | As `shadow`. Also, the request path queues some reads of host tables, and the cron runs them on both databases and compares the rows (see [Compare](#compare)). Requests read only the main D1. The truth stays `main`. |
 
-All other values (`compare`, `read`, `write` and unknown values) run as `off`. With no `HOST_DB`
-binding, the mode is `off`. The shared engine moves the truth to the split database in mode `write`,
-and the host code cannot read `HOST_DB` yet. Later steps add these modes.
+`read`, `write` and unknown values run as `off`. The shared engine moves the truth to the split
+database in mode `write`, and the host code cannot use `HOST_DB` yet. Later steps add these modes.
 
-`env.preview` and `env.test` in `apps/auth-api/wrangler.jsonc` set `HOST_D1_MODE` to `off`.
-Production does not set it, and an unset value is `off`. Production already has 77 text variables
-and 51 secrets, which is 128, the text binding limit (#24682, `scripts/auth-api-text-bindings.ts`).
-Before production can set `shadow`, a later step must make space for one text binding.
+#### Why `TRUTH_ADD_BACK_CUTS`
 
-`HOST_D1_BACKFILL_ROWS` is the number of rows for each table in each backfill run. The default is
-400, as for Apps D1. No environment sets it.
+Production has 77 text variables and 51 secrets, which is 128, the text binding limit (#24682,
+`scripts/auth-api-text-bindings.ts`). A new variable, for example `HOST_D1_MODE`, makes each
+production deploy fail (Cloudflare code 10055). CI deploys with `--keep-vars`, so a variable that is
+removed from `wrangler.jsonc` stays on the live Worker and does not free a binding. A delete of a
+live variable needs the developer's approval.
+
+So production selects the mode with an existing variable. `TRUTH_ADD_BACK_CUTS` already turns on
+the main D1 load cuts one by one, and the host split is also a main D1 load cut. Its parser
+(`truthAddBackCuts`) keeps only the known cut names, so a `host-d1-*` member has no other effect.
+The value `on` turns on all cuts but selects no host mode, so `on` cannot start a backfill.
+`HOST_D1_MODE` stays the first choice, so the test and preview Workers stay `off`, and a later step
+can use `HOST_D1_MODE` in production when a text binding is free.
+
+Rollback: remove `host-d1-shadow` from `TRUTH_ADD_BACK_CUTS` and deploy. The next cron run turns the
+capture off and clears the outbox. `HOST_DB` keeps its copy. The next `shadow` starts a new epoch,
+wipes the copy and backfills again.
+
+`HOST_D1_BACKFILL_ROWS` is the number of rows that one cron run backfills, for all tables together.
+The default is 400, as for Apps D1. `HOST_D1_COMPARE_SAMPLE` is the sample rate of
+[Compare](#compare). The default is 100. No environment sets them.
 
 ### Cron
 
@@ -243,30 +288,328 @@ shared engine (`tickD1Split` in `d1-split-copy.ts`) with `HOST_D1`:
 - In mode `off`, the engine reads the `host_d1_capture` row (one query on the main D1 primary in each
   run). If the capture is on, it turns it off and clears `host_d1_changes`. It makes no call to
   `HOST_DB`.
-- In mode `shadow`, the engine takes the copy lease. It turns the capture on with a new epoch, then
-  wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows for each table in
-  each run). It copies the changes from `host_d1_changes` in batches of up to 200 rows, up to 5
-  batches in each run. It writes `HOST_DB` with `bypass` 1, so the cascade triggers do not fire. A
-  failure goes to `copy_failures`, `last_failure_at` and `last_failure` of the gate, as for Apps D1.
+- In modes `shadow` and `compare`, the engine takes the copy lease. It turns the capture on with a
+  new epoch, then wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows in
+  each run). Before and after the backfill step, it copies the changes from `host_d1_changes` in
+  batches of up to 200 rows, up to 5 batches. It writes `HOST_DB` with `bypass` 1, so the cascade
+  triggers do not fire. A failure goes to `copy_failures`, `last_failure_at` and `last_failure` of
+  the gate, as for Apps D1.
+- In mode `compare`, after the backfill is done, the engine also compares up to 25 queued reads, up
+  to 5 times in each run. It copies the changes again before each of these compare rounds.
+
+### Compare
+
+In mode `compare`, `handleFetch` in `worker-handler.ts` replaces `bindings.DB` with a sampled handle
+(`hostD1Main`). The handle reads the main D1 as before. After a read with `first`, `all` or `raw`, it
+queues 1 in `HOST_D1_COMPARE_SAMPLE` reads in `host_d1_compare_pending` on `HOST_DB` (`d1SplitMain`,
+as for Apps D1). It queues only a read where each table is a host table (`hostD1QueryTables`), so a
+join with `users` or a session table is not compared. The queue holds up to 500 reads. The insert
+runs in `waitUntil`, and a failed insert does not fail the request.
+
+Each isolate keeps one sampled handle for each main D1 handle. So the per-isolate caches that use
+the D1 handle as a key (for example the session activity writes in `d1-auth-repository.ts`) keep
+their entries from one request to the next.
+
+The cron runs each queued read on the main D1 primary and on `HOST_DB`, and compares the rows. It
+adds the result to `host_d1_compare_counts` (`same`, `different`, `unsettled` or `failed`, for each
+day and table). When the rows are not the same and `host_d1_changes` has a change for one of the
+tables, it tries again in the next run, up to 5 times, then counts `unsettled`. It keeps the last
+100 differences, with the SQL and the parameters, in `host_d1_compare_differences`.
+
+The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
+modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
+
+Production does not set `compare` in this step. Set `host-d1-compare` in place of
+`host-d1-shadow` when `api:host-d1:check` shows `settled: true`.
+
+### Check
+
+`bun run api:host-d1:check` (`apps/auth-api/scripts/host-d1-check.ts`; add `--env test` for the test
+Worker) writes `.openbot-build/host-d1-check/report.json`. It runs only read-only SQL through
+`wrangler d1 execute`:
+
+- On the main D1: the `host_d1_capture` row (by its key), and `max` and `min` of `change_id` in
+  `host_d1_changes` (from the primary key). It reads no host table.
+- On `HOST_DB`: `host_d1_state`, the size of `host_d1_compare_pending`, `host_d1_backfill`, the
+  `host_d1_compare_counts` of the last 7 days, and the last 20 rows of `host_d1_compare_differences`
+  without the parameters, so the report has no user values.
+
+The report shows `truth`, `capture`, `settled` (all 23 tables backfilled in the current epoch, and
+`synced_at` less than 5 minutes old) and `same` (`null` with no compare, `false` when a compare found
+a difference or failed). With `same: false`, the exit code is 1.
+
+The Apps D1 check also compares the row counts and sums of each table on both databases. The host
+check does not, because that reads all rows of the host tables on the main D1 primary.
+
+### Main D1 load
+
+The cron runs once each minute. The table gives the statements on the main D1 primary in one run. A
+batch counts as one statement for each statement in it.
+
+| Mode | Statements each minute |
+| --- | --- |
+| `off` | 1: the gate read. |
+| `shadow`, no backfill | 4 to about 8: 2 gate reads, 2 outbox reads, and when changes wait, 1 row read for each changed table and 1 outbox delete. |
+| `shadow`, backfill | The number above, plus 1 page read (by `rowid`) for each table that the run copies, up to 23. All pages together have up to 400 rows. |
+| `shadow`, upper bound | About 280: 2 gate reads, the enable, 10 drain rounds of up to 25 statements (only when more than 200 changes wait in each round), and 23 page reads. |
+| `compare` | The `shadow` number, plus 2 statements for each compared read (the read and an outbox count), up to 250. 4 more drain calls add 4 outbox reads when no change waits, and up to 500 in the worst case. |
+
+The production primary refuses queries at about 23,000 statements a minute (see
+`apps/auth-api/AGENTS.md`). The `shadow` upper bound is about 1.2% of it, and the `compare` upper
+bound is about 4.5%. The change reads use the primary key.
+
+A backfill copies up to 400 rows each minute, so it takes about (host rows / 400) minutes. For
+example, 400,000 rows take about 17 hours. This step did not count the production host rows (see
+[Not confirmed](#not-confirmed)). The change drain runs during the backfill too.
+
+## Bookmarks for each database
+
+A D1 bookmark is a position in one database. A bookmark of the main D1 means nothing to
+`openbot-hosts`, and the reverse. Thus each database has its own bookmark and its own header:
+
+| Database | Header | Contract |
+| --- | --- | --- |
+| Main D1 (`DB`) | `X-OpenBot-D1-Bookmark` | `ACCOUNT_BOOKMARK_HEADER` |
+| `openbot-hosts` (`HOST_DB`) | `X-OpenBot-Host-D1-Bookmark` | `ACCOUNT_HOST_BOOKMARK_HEADER` |
+
+Both are in `packages/contracts/src/account-bookmark.ts`. The host header uses the same format and
+the same check (`isAccountBookmark`). The main header did not change: its name, format and meaning
+are the same, so released clients keep read-after-write on the main D1.
+
+### Worker
+
+`withD1RequestSession` (`apps/auth-api/src/server/d1-request-session.ts`) keeps one request session
+for each database. The Worker passes `DB` and `HOST_DB` (`worker-handler.ts`). Each session takes
+its bookmark only from its own header and has the same rules as before:
+
+- A write request (not `GET` or `HEAD`) uses `first-primary`.
+- A read request starts the session at the bookmark of its header. A read without a bookmark uses
+  `first-unconstrained` (a replica).
+- When a replica read misses a row and the answer is 403 or 404, the request runs again with
+  `first-primary` on each database.
+
+One rule is only for `HOST_DB`: a read request with a main bookmark and no host bookmark starts the
+`HOST_DB` session with `first-primary`. A client released before this step sends only the main
+bookmark. It can have written a host row, and a `HOST_DB` replica can be older than that write. This
+rule costs `HOST_DB` primary reads, not main D1 primary reads. It can go when the minimum app version
+is at or after the release with this step.
+
+A session opens only when a statement uses it. Code reaches the `HOST_DB` session through
+`observedD1(HOST_DB)`, and the helpers in `observed-d1.ts` (`requestBookmarkD1`, `clientBookmarkD1`,
+`clientReplicaD1`, `replicaShowsClientWrites`, `requestRechecksOnPrimary`) find the session of the
+database that they get. The response gets each header only for a database that the request used,
+with the newest bookmark of that session. A request that does not use `HOST_DB` makes no `HOST_DB`
+call and gets no host header. This is the case for all requests after this step.
+
+### Clients
+
+`packages/team-client/src/account-bookmark.ts` keeps the newest bookmark of each header for each
+account origin. `accountBookmarkHeaders` sends both, and `rememberAccountBookmark` keeps both. A
+server failure (5xx) deletes both. The desktop main process, the web client and mobile use these
+functions, so they send the host header from this release.
+
+`adoptAccountBookmark` (the bookmark from AccountLive) changes only the main bookmark. AccountLive,
+`withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
+main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
+
+### Test
+
+`bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
+Worker handler with a local main D1 and a local `openbot-hosts`, each with a primary and a replica
+that lags. The two databases give bookmarks in different ranges. It writes
+`.openbot-build/host-d1-bookmarks/report.json` and checks that:
+
+- A write on the main D1 returns only the main header. A client that sends only the main bookmark
+  reads its write while the main replica lags, and makes no `HOST_DB` call.
+- A write on `HOST_DB` returns only the host header. A read with that bookmark reads the write while
+  the `HOST_DB` replica lags.
+- A request that reads both databases opens each session with the bookmark of its own header and
+  returns each bookmark in its own header. Each database takes a bookmark only from its own header.
+  Each database opens sessions only with bookmarks that it gave.
+- A read with only the main bookmark reads `HOST_DB` from its primary. A read with no bookmark reads
+  the `HOST_DB` replica.
+- A `HOST_DB` row that the replica does not have is read again on the `HOST_DB` primary before a 404.
+- A request that does not read `HOST_DB` makes no `HOST_DB` call and returns no host header.
+- The desktop transport keeps one bookmark for each database and sends each in its own header. An
+  AccountLive bookmark changes only the main bookmark, and a 5xx deletes both.
+
+## Statement moves
+
+A statement that joins a host table with a table that stays on the main D1 cannot run when the host
+tables are on `openbot-hosts`. This step changes these statements so that each one reads one
+database, and joins the rows in code. Truth stays on the main D1: `hostD1(bindings)`
+(`apps/auth-api/src/server/host-d1.ts`) gives `DB` today, so production sends every statement to the
+main D1 as before. Step 6 makes `hostD1` give `HOST_DB` in `read` mode. Each moved host read goes
+through this handle and its request session, so the `HOST_DB` bookmark rules apply to it.
+
+### Scan
+
+`bun run test:host-d1-statements` (`apps/auth-api/scripts/host-d1-statements-e2e.ts`) reads each
+TypeScript file in `apps/auth-api/src` and finds each SQL string and each `db.batch([...])`. It finds
+the tables of each statement and of each batch, and gives each a key from its file and its SQL. A
+statement or batch that names a host table (`host-d1-tables.ts`) and a table of another database
+(main D1, Apps D1 or Billing D1) is a crossing. Each crossing must be in
+`apps/auth-api/scripts/host-d1-statements.ts`:
+
+- `HOST_D1_KEPT_STATEMENTS`: a write that must stay atomic while truth is on the main D1, with the
+  plan for it.
+- `HOST_D1_PENDING_STATEMENTS`: a read that must still move. It is empty after this step.
+
+The scan fails when a crossing is not listed, when an entry does not match a statement, when a read
+is kept, or when `HostD1Mode` has a `write` mode while a listed entry remains. This last check is the
+guard for the host writes, as the mixed-batch check (`routedBatch`) is for Apps D1. It writes
+`.openbot-build/host-d1-statements/report.json` with each crossing, its tables, its lines and its
+state.
+
+### Moved reads
+
+These statements read one database now. The host part reads `dependencies.hosts` (or `#hosts` in
+`D1AuthRepository`), and the main part reads `DB`.
+
+| File | Function | Host tables | Main tables | Split |
+| --- | --- | --- | --- | --- |
+| `remote-control-plane.ts` | `startSession` | `remote_memberships`, `remote_hosts`, `remote_sessions` | `auth_sessions` | The membership read has no `auth_sessions` `EXISTS`. When the row has an active session, an `auth_sessions` read on the main D1, with the read target of the membership read, checks that the caller's account session is live. Else the row has no active session. |
+| `remote-control-plane.ts` | `validateResumeClaims`, `validateResumeClaimsBatch` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read gives `auth_session_hash`. One `sessionsSignedIn` read checks all claimed sessions. |
+| `remote-control-plane.ts` | `findSignedInSession` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions`, `users` | The account read and the session read run in parallel, each on its own database, and join on the user and the account session hash. |
+| `remote-control-plane.ts` | `issueSessionTicket`, `sessionOpen` | `remote_sessions`, `remote_memberships`, `remote_hosts` | `auth_sessions` | The session read, then `sessionsSignedIn`. `sessionOpen` checks the replica pair first, then the primary pair. |
+| `remote-control-plane.ts` | `hostCopyRows`, `#hostCopies` | `remote_host_credentials`, `remote_sessions` | `auth_sessions` | `auth_live` is not a column. `hostCopyRows` reads the account session owners on the main D1 with the bookmark or `first-primary` of the session read, and sets `auth_live`. |
+| `d1-auth-repository.ts` | `redeemMobileAuthTicket` | `remote_hosts` | `team_auth_tickets` | The ticket read on the main D1, then `#bindingHost` when the ticket has a host. |
+| `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
+| `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
+| `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
+| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `hostCopyRows`, `#hostListings`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
+| `remote-control-plane.ts` | `incomingOwnerTransfers`, `acceptOwnerTransfer`, `#ownerTransfer`, the transfers of `listHostsWithTransfers` | `remote_owner_transfers`, `remote_hosts` | `users` | The transfer read has no sender columns. `ownerTransferRows` reads the senders in one `users` read and drops a transfer whose sender is gone. No read when there are no transfers. |
+| `remote-control-plane.ts` | `listMembers` | `remote_memberships` | `users` | The memberships, then one `users` read. A membership whose user is gone is dropped, as the inner join did. |
+| `billing-entitlement.ts` | `getServerEntitlement` | `remote_hosts`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The payers read and the payments read run in parallel. `serverEntitlementRows` keeps a subscription when the host exists and the payer is the owner or an accepted transfer sender, or when the payer is the hosted owner. |
+| `billing-entitlement.ts` | `accountHasServerPlan`, `ownerLicenseForHost` | `hosted_servers`, `remote_hosts` | `billing_subscriptions`, `licenses` | `accountHasServerPlan`: two reads in parallel. `ownerLicenseForHost`: the host owner, then the owner licenses. |
+| `credit-spending.ts` | `spenderAllowed` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. A server wallet makes only the host check. |
+| `credit-codes.ts`, `credit-service.ts` | `redeemCreditCode`, `#fulfil` | `remote_memberships` | `users` | The account read and the membership read run in parallel. No membership read without a server. |
+| `license-service.ts` | `getState` (`licenseUserRows`, `licenseCoverageRows`) | `remote_memberships`, `remote_hosts` | `users`, `licenses` | The members (or the owners), then one `users` read with `json_each`. Users that are gone are dropped. No coverage read when the user is a member of no other owner's server. |
+| `server-usage.ts` | `recordServerUsage` | `remote_hosts` | `users` | The host read and the owner read run in parallel. No usage is recorded when one row is missing or analytics is off. |
+| `account-deletion.ts` | `blockers` | `hosted_servers`, `remote_hosts`, `custom_server_offers` | `billing_subscriptions`, `licenses` | The paid plans read (`ACCOUNT_DELETION_PAID_PLANS_SQL`) on the main D1 and the host batch (`ACCOUNT_DELETION_PAID_SERVERS_SQL` and the shared servers) run in parallel. The paid count is the sum of the two counts. |
+| `billing-service.ts` | `getState` (`serverPlanRows`) | `hosted_servers`, `remote_hosts`, `remote_owner_transfers`, plan moves | `billing_subscriptions` | The subscriptions of the account, then one host read of their servers with `json_each`. The code sorts the rows as the SQL did: names with no value last, then the ASCII name without case, then `updated_at` from new to old. No host read with no subscription. |
+| `billing-service.ts` | `buyStorage`, `#planChangeTarget` (`ownedHostedServer`) | `hosted_servers` | `billing_subscriptions` | The subscription read gives the server, then the host read checks the owner, the operator machine and the storage tier. |
+| `billing-service.ts` | `#firstPlanStarted` | `hosted_servers` | `users` | The email read and the server name read run in parallel. The email goes only when both rows exist. |
+| `company-sign-in.ts` | `scimUser` | `company_sign_in_domains`, `company_sign_in_users` | `users` | The user read (by id or by email), then one host read of the domain and the managed user. No user, or an email outside the domains, gives no user. |
+| `hosted-pool-snapshot.ts` | `readHostedPool` | `operator_hosts`, `hosted_servers` | `billing_subscriptions` | The machines and their servers, then one `billing_subscriptions` read grouped by server with `json_each`. No plan read when no machine has a server. |
+| `hosted-server-service.ts` | `create` (unpaid reuse), `tick` (plan changes, abandoned unpaid servers, ended plans) | `hosted_servers` | `billing_subscriptions` | `pickHostedRows`: the candidates on the host database, then the plan facts of their servers (open and entitled) on the main D1, then the full rows of the picked servers. The code keeps the order and the limit of the SQL. No main read with no candidate. |
+| `hosted-server-service.ts` | `reportActivity` (the read when the lifecycle write changes nothing) | `hosted_servers` | `auth_sessions` | The account session read by token hash, then the server read by `auth_session_id`. |
+| `hosted-site-server.ts`, `billing-entitlement.ts` | `resolveHostedSiteBucket`, `adoptUnlinkedHostedSites` (`entitledServerIds`, which replaces `serverPlanEntitledSql`) | `remote_hosts`, `hosted_servers`, `remote_owner_transfers` | `billing_subscriptions` (main), `server_site_limits`, `hosted_sites` (Apps D1) | Each environment now uses the path that production uses with Apps D1 on: the custom limit on Apps D1, then the server check on the host database. The entitled subscriptions of the user's servers on the main D1, then the accepted transfers on the host database only for a subscription that another user pays. The adopt reads the host first, then writes Apps D1. |
+
+`hostCopyRows` keeps one bookmark for its reads. Its listings (`hostListingRows`) read the hosts in
+one session and the payments in a second session, and keep the newer bookmark of the two. This is
+correct while `hostD1` gives `DB`. Step 6 must keep one bookmark for each database there, because a
+main D1 bookmark means nothing to `HOST_DB`.
+
+`sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
+is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
+handle. It makes no read when no row has a hash. Each caller gives the handle with the read target of
+its session read: the request target, the replica, the primary or the copy bookmark. Thus each check
+reads the same data as the old `EXISTS` in the same statement, also on a POST request, where the
+request target is the primary.
+
+### Main D1 queries on hot paths
+
+The counts are for a request with no replica lag. "Now" is production after this PR, with `hostD1`
+on `DB`. "Read mode" is step 6, with the host reads on `HOST_DB`.
+
+| Path | Before | Now (main D1) | Read mode (main D1 + `HOST_DB`) |
+| --- | --- | --- | --- |
+| Session ticket POST, signed-in session (`findSignedInSession`) | 1 replica | 2 replica, in parallel | 1 + 1 |
+| Session ticket POST, replica lag | 1 replica + 1 primary | 2 replica + 2 primary | 1 + 1 replica, 1 + 1 primary |
+| Session start, new session (`startSession`) | 1 read + 1 write batch | 1 read + 1 write batch | 0 + 1 read, 1 write batch |
+| Session start, active session | 1 read + 1 write batch | 2 reads + 1 write batch | 1 + 1 read, 1 write batch |
+| Resume claims batch | 2 | 2, + 1 when a session has a hash | 0-1 + 2 |
+| `issueSessionTicket`, `sessionOpen`, `validateResumeClaims` | 1 | 1, + 1 when the session has a hash | 0-1 + 1 |
+| Host list copy (`#hostCopies`) | reads as before | + 1 owners read for each copy read (bookmark or primary) when a session has a hash | the copy reads move to `HOST_DB` |
+| Membership read (`listMobileAuthDevices` with a host) | 1 | 2 | 1 + 1 |
+| Account sessions list | 1 | 2, in parallel | 1 + 1 |
+| Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
+| Host list (`listHosts`, `listHostsWithTransfers`) with servers | 1 | 2, + 1 with a pending incoming transfer | 1-2 + 1 |
+| Host list of an account with no server | 1 | 1, + 1 with a pending incoming transfer | 0-1 + 1 |
+| Host list copy listings (`hostCopyRows`, `#hostListings`) | 1 | 2 | 1 + 1 |
+| `getServerEntitlement` (member limits, registration) | 1 | 2, in parallel | 1 + 1 |
+| Credit spend from a user wallet (`spenderAllowed`) | 1 | 2, in parallel | 1 + 1 |
+| Credit spend from a server wallet | 1 | 1 | 0 + 1 |
+| Server usage report | 1 | 2, in parallel | 1 + 1 |
+| License state (`getState`) | 2 | 3-4 | 2 + 1-2 |
+| Account deletion blockers | 1 batch | 1 read + 1 batch, in parallel | 1 + 1 batch |
+| Billing state server plans (`getState`) | 1 | 2 | 1 + 1 |
+| Storage buy, plan change target | 1 | 2 | 1 + 1 |
+| First plan email (`#firstPlanStarted`) | 1 | 2, in parallel | 1 + 1 |
+| SCIM user read (`scimUser`) | 1 | 2 | 1 + 1 |
+| Hosted pool snapshot (cron) | 1 | 2 | 1 + 1 |
+| Hosted tick: plan changes, abandoned unpaid servers, ended plans (cron, each) | 1 | 1 with no candidate, else 3 | 0-1 + 1-2 |
+| Hosted create, unpaid reuse | 1 | 1-3 | 0-1 + 1-2 |
+| Hosted activity report, when the lifecycle write changes nothing | 1 | 2 | 1 + 1 |
+| Site bucket, custom limit (Apps D1 on, as production) | 1 Apps + 1 main | 1 Apps + 1 | 1 Apps + 0 + 1 |
+| Site bucket, shared (Apps D1 on, as production) | 1 Apps + 1 main | 1 Apps + 1-2 | 1 Apps + 1 + 0-1 |
+
+The added main D1 reads are only "now", while `hostD1` gives `DB`. In read mode each main D1 count
+is the same as before or lower, with one exception: a host list with a pending incoming owner
+transfer makes 2 main D1 reads (payments and senders) instead of 1. A pending transfer is rare and
+ends when the receiver accepts or declines it. With Apps D1 `off` (preview and test), the site bucket
+now makes the split reads that production makes, not one joined read. The owners read runs on the
+main D1 also when the token owner reads or the session truth object are on, as the old `EXISTS` did.
+
+### Kept writes
+
+These writes stay atomic on the main D1 while truth is there. Each one has a plan before `write`
+mode. The scan blocks a `write` mode while one remains.
+
+| Plan | Statements |
+| --- | --- |
+| Auth event outbox: a host outbox row replaces the main `remote_auth_events` row, written in the same host batch. | `remote-control-plane.ts` (`registerHost`, `acceptInvite`, `changeMembership`, `deleteHost`, `endUserSessions`, `#endPushedSessions`, `#authEventStatement`, owner transfer create, cancel, decline and change, `joinByCompanySignIn`, `linkTelegramChat`, the Slack, Discord, Telegram and webhook route changes), `slack-app.ts` and `discord-app.ts` (`complete`), `d1-auth-repository.ts` (`#revokeEndingRemoteSessions`), `host-truth-outbox.ts`, `auth-event-push.ts` |
+| Main guard: read the main row first (`auth_sessions` or `billing_subscriptions`), then write the host row with the read values and a host-only guard. | `hosted-server-service.ts` (`checkout`, `tick`, `onSubscriptionSynced`, `#deleteScheduled`, `#finishDelete`, `#provision`, `#wake`, `#adopt`, `#assignPoolMachine`, `redeemClaim`, `reportActivity`), `billing-service.ts` (`requestPlanMove`), `remote-control-plane.ts` (`issueTransferredOwnerSession`, the start compare) |
+| Ordered writes: write the account session first, then the mobile link rows; undo the first write when the second fails. | `d1-auth-repository.ts` (`redeemMobileConnectLink`, `replaceMobileConnectLink`, `revokeMobileConnectLink`, `redeemMobileAuthTicket`, `closeAccount`) |
+| Ordered writes: write the user, then the company user; a retry completes it. | `company-sign-in.ts` (`scimCreate`) |
+| Read the host truth and the auth state first, then write the copy. | `host-truth-outbox.ts` (the truth copy) |
+| Read the host rows first, then write the ids to Apps D1. | `remote-control-plane.ts` (`deleteHost`, the owner change) |
+
+### Pending reads
+
+None. `HOST_D1_PENDING_STATEMENTS` is empty. A new read that joins a host table with another
+database fails the scan.
 
 ## Later steps
 
 Each step is a separate PR. Each production switch needs the developer's approval.
 
-1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The capture
-   stays off.
+1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The mode
+   `shadow` turns it on.
 2. Dual write: done, see [Dual write](#dual-write) and
-   [`meta.changes` with the capture on](#metachanges-with-the-capture-on). The mode is `off` in every
-   environment.
-3. Bookmarks for each database: D1 session bookmarks kept per database, so a read after a write
-   sees the write on the database that took it.
-4. Statement moves: change the statements that join host tables with tables that stay on the main
-   D1 (sessions, users, billing), so each statement reads one database.
-5. Modes `shadow`, `compare`, `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode
-   starts only after 7 days with 0 compare differences.
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on).
+3. Modes `shadow` and `compare`: done, see [Mode](#mode), [Compare](#compare) and [Check](#check).
+   Production runs `shadow`.
+4. Bookmarks for each database: done, see
+   [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
+   session yet.
+5. Statement moves: done, see [Statement moves](#statement-moves). Every crossing read is moved.
+   The crossing writes are kept, each with a plan in [Kept writes](#kept-writes).
+6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
+   day with 0 compare differences (developer decision, 2026-12-12).
 
 ## Not confirmed
 
+- The number of host rows in production, and so the time of the first backfill. This step did not
+  query a production D1.
+- The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
+  not from a production measurement.
+- The Durable Object reads of host tables are not compared (see [Compare](#compare)).
+- The scan finds SQL in string literals and in `db.batch([...])` calls. It does not see SQL that
+  code puts together from many variables, or a batch of statements that code collects in an array
+  before `.batch(`. The query counts come from the E2E scripts and the code, not
+  from production. This step did not query a production D1.
+- The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
+  D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
+
+- The hosted tick candidate reads (`pickHostedRows`) have no `LIMIT`: the plan filter is in code, so
+  the host read returns the id, owner and payment state of each server that matches the SQL
+  condition, and the code keeps the first `TICK_BATCH_SIZE`. The old statement scanned the same rows
+  to apply its `EXISTS` filter, so the rows read should be about the same, but the Worker now gets
+  more rows. The number of hosted servers in production was not measured.
+- `test:signin-d1` (the SCIM path of `scimUser`) needs a Worker build and was not run locally. CI
+  runs it.
 - The 70% read share and its parts (51% and 19%) come from the brief of this step. This step did
   not query a production D1.
 - Some tables are host data but are not in this step: `server_claims`, `team_tunnels`,
