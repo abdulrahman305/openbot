@@ -999,6 +999,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-skipped-runs-report
 
+      - name: Run the routine due time E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun scripts/routine-due-revalidation-e2e.ts
+
       - name: Run the routine check script E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-check-script
@@ -1419,6 +1423,7 @@ jobs:
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
             .openbot-build/routine-skipped-runs-report-e2e/
+            .openbot-build/routine-due-revalidation-e2e/
             .openbot-build/routine-check-script-e2e/
             .openbot-build/agent-webhook-routine-e2e/
             .openbot-build/agent-channel-manage-e2e/
@@ -2167,6 +2172,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run the host D1 capture E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-capture
+      - name: Upload the host D1 capture report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-capture-report
+          path: .openbot-build/host-d1-capture/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
 
       - name: Run the Live Activity send window E2E test
         if: ${{ (!cancelled() && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
@@ -2545,6 +2562,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: ../../node_modules/.bin/wrangler d1 migrations apply APPS_DB --remote --config wrangler.jsonc
+
+      - name: Apply production host D1 migrations
+        if: steps.order.outputs.api == 'true'
+        working-directory: apps/auth-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: ../../node_modules/.bin/wrangler d1 migrations apply HOST_DB --remote --config wrangler.jsonc
 
       - name: Apply production sign-in D1 migrations
         if: steps.order.outputs.api == 'true'
