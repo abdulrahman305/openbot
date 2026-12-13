@@ -1,0 +1,9 @@
+extends: ./electron-builder.yml
+win:
+  target:
+    - target: nsis
+      arch:
+        - arm64
+  extraResources:
+    - from: .openbot-build/voice/runtime
+      to: voice/runtime
