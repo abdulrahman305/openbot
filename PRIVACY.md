@@ -1533,6 +1533,39 @@ another device, the host sends the provider's sign-in link, and for Codex, Grok,
 one-time code, to that computer or browser, which shows them and opens the link only when the admin
 asks. The provider's CLI on the host receives the login; no token travels to the admin.
 
+## Obsidian plugin
+
+The [OpenBot plugin](apps/obsidian-plugin/README.md) reads text when you attach the open
+Markdown note or a selection. This includes unsaved changes. It keeps a copy in the panel
+until you remove it, replace it, send the message, change chats, or close the panel. It does
+not index the vault, open linked files, or change notes.
+
+When you send a message, the plugin includes the file name and the text you attached.
+It masks recognized secrets before the preview and before sending. Other private information
+can remain. The plugin sends the message to the selected agent's main chat. The
+[Remote Team API](#remote-team-api) carries the chat over an encrypted connection. The server
+stores the message in the chat. The agent's provider and other members with chat access
+can receive the text. Removing the plugin or signing out does not delete sent messages.
+
+The plugin writes to the clipboard only when you select **Copy**. It does not read the clipboard.
+
+The plugin uses `https://api.openbot.run` or the service you select. It sends an email
+address, the sign-in code, a random device ID and the device name `Obsidian` to sign in.
+It uses the account service to list servers and get connection tickets. Signal sets up WebRTC.
+A TURN relay can carry the encrypted traffic. If WebRTC is slow to connect and both ends
+support the Team relay, Signal can carry the encrypted chat over WebSocket.
+The plugin has no client analytics.
+The [account service](#data-stored-by-the-central-account-service) and server handle sign-in
+and chat activity as they do for other connected clients.
+
+The plugin puts the session token, account ID, email address and service address in
+Obsidian secret storage. It keeps the device ID and server public keys in local storage
+for that vault. It uses the service address, account ID and server ID to find each key.
+The keys let it check the server identity on later connections.
+Sign-out clears the local session and requests revocation from the account service.
+It leaves the device ID and server public keys in place. If the service is offline, revoke
+the session in the OpenBot account settings when you have a connection.
+
 ## Browser extension
 
 The OpenBot browser extension (`apps/browser-extension`) signs in through openbot.run. It opens the
@@ -1595,6 +1628,21 @@ to your server: the page text and the list of its buttons, links and fields (not
 password or payment fields), screenshots of the visible page, and addresses. Text that an agent types
 goes from your server to the page. Nothing goes to OpenBot. Your server forgets the shared tabs at the
 latest 75 seconds after the extension stops.
+
+## Sharing your computer with a joined server
+
+The desktop app can let the agents of a joined server use this computer: run commands in your shell,
+read, write and list files, open links and files in your apps, and take a screenshot of the main
+display. It is off by default, and you turn it on for each server in Server Settings > General. While
+it is on, the app tells the server a random computer id, the computer's name, its system, your home folder, your shell and
+the approval mode, through the same encrypted connection, when they change and every 30 seconds. Only
+a message that you send yourself can make an agent use your computer. In "Ask each time" mode, the app
+asks you before each action (Deny, Allow, Always allow this agent); "Always allow this agent" lasts until the app quits.
+In "Full access" mode, the app does not ask, so the people who control the server can control this
+computer. What an action returns goes to your server and to the model provider of the agent: command
+output, file contents, folder lists and screenshots. Text that an agent writes goes from your server
+to your files. Nothing goes to OpenBot. Your server forgets the computer at the latest 75 seconds after
+the app stops sharing.
 
 ## Other network connections
 
@@ -2346,8 +2394,14 @@ as a shared team inbox.
   pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
   message does the device that shows it load that message's pictures from the sender's servers, over
   HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
-- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
-  service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
+- **Workflows.** An owner or admin can add a workflow that starts on new mail in a mailbox. OpenBot
+  then reads the sender, the subject, the text and whether it has files, of each new email that
+  matches the trigger, keeps them in the run of that workflow on the host, and gives them to the next steps. When
+  a next step is an agent or a model, they go to that step's provider. An email output of a workflow
+  sends mail, or saves a draft, through the mail server of the mailbox that it names.
+- **Not sent elsewhere.** Apart from dictation cleanup, reply suggestions and the workflow steps that
+  an owner or admin adds, OpenBot sends no mail content to its account service, to Signal, to a
+  provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 
 ## Agent access

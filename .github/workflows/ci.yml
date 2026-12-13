@@ -112,12 +112,12 @@ jobs:
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
-          lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
+          lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|obsidian-plugin|mobile|mobile-updates|site-router|status)|docker|remote)/'
           lane api '^(apps/(auth-api|landing|web|site-router)|src/renderer|resources|marketplace)/|^scripts/(cloudflare-|auth-api-objects-worker\.ts$|deploy-auth-api\.ts$)|^(apps/mobile/)?CHANGELOG\.md$'
           lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
-          lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
+          lane surfaces '^(apps/(browser-extension|obsidian-plugin|mobile|mobile-updates|site-router|status)|remote|scripts)/'
           lane mobile_sync '^apps/mobile/src/features/workspace/sync/'
           cat "$GITHUB_OUTPUT"
 
@@ -645,6 +645,10 @@ jobs:
       - name: Run the analytics region default E2E test
         if: ${{ !cancelled() }}
         run: bun run test:analytics-region-default
+
+      - name: Run the client computer E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:client-computer
 
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
@@ -1214,6 +1218,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-slack
 
+      - name: Run the workflow email E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:workflow-email
+
       - name: Run the workflow channel output E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-channel-output
@@ -1472,6 +1480,7 @@ jobs:
             .openbot-build/workflow-discord-e2e/
             .openbot-build/workflow-telegram-e2e/
             .openbot-build/workflow-slack-e2e/
+            .openbot-build/workflow-email-e2e/
             .openbot-build/workflow-channel-output-e2e/
             .openbot-build/workflow-agent-tools-e2e/
             .openbot-build/workflow-join-e2e/
@@ -1792,6 +1801,20 @@ jobs:
 
           - name: Typecheck browser extension
             run: bun run typecheck:extension
+
+          - name: Typecheck Obsidian plugin
+            run: bun run typecheck:obsidian
+
+      - name: Build Obsidian plugin
+        run: bun run --cwd apps/obsidian-plugin build
+
+      - name: Upload the Obsidian plugin
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: apps/obsidian-plugin/dist/openbot.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Build browser extension
         run: bun run --cwd apps/browser-extension build
@@ -2183,6 +2206,17 @@ jobs:
           path: .openbot-build/host-d1-capture/report.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Run the host D1 capture writes E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:host-d1-capture-writes
+      - name: Upload the host D1 capture writes report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-d1-capture-writes-report
+          path: .openbot-build/host-d1-capture-writes/report.json
+          if-no-files-found: ignore
+          retention-days: 7
 
 
       - name: Run the Live Activity send window E2E test
@@ -2393,6 +2427,8 @@ jobs:
 
       - name: Build the public site
         if: steps.order.outputs.landing == 'true'
+        env:
+          VITE_OPENBOT_GITHUB_STARS: ${{ github.event.repository.stargazers_count }}
         run: |
           bun run --cwd apps/auth-api build:landing
           bun apps/auth-api/scripts/keep-previous-assets.ts --client=apps/landing/dist/client
