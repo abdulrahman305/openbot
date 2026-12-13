@@ -3,6 +3,8 @@ import {
   CUSTOM_AGENT_ENV_NAME_PATTERN,
   CUSTOM_AGENT_ID_PATTERN,
   type CustomAgentSummary,
+  isCustomAgentModelUrl,
+  isCustomAgentUrl,
   isCustomAgentUsagePrompt,
   isNewCustomAgentId,
   type SaveCustomAgentInput,
@@ -20,6 +22,12 @@ export interface CustomAgentDraft {
   args: string[];
   env: PairItem[];
   usagePrompt: string;
+  url: string;
+  apiKey: string;
+  apiKeySaved: boolean;
+  modelUrl: string;
+  modelApiKey: string;
+  modelApiKeySaved: boolean;
 }
 
 export function customAgentDraft(agent: CustomAgentSummary | undefined): CustomAgentDraft {
@@ -31,6 +39,12 @@ export function customAgentDraft(agent: CustomAgentSummary | undefined): CustomA
     args: [...(agent?.args ?? [])],
     env: agent?.envNames.map((name) => ({ key: name, value: "" })) ?? [],
     usagePrompt: agent?.usagePrompt ?? "",
+    url: agent?.url ?? "",
+    apiKey: "",
+    apiKeySaved: agent?.hasApiKey === true,
+    modelUrl: agent?.modelUrl ?? "",
+    modelApiKey: "",
+    modelApiKeySaved: agent?.hasModelApiKey === true,
   };
 }
 
@@ -44,6 +58,8 @@ export function presetCustomAgentDraft(draft: CustomAgentDraft, presetId: string
     idEdited: false,
     command: preset.command,
     args: [...preset.args],
+    url: "",
+    modelUrl: "",
   };
 }
 
@@ -64,6 +80,8 @@ function blank(pair: PairItem): boolean {
 
 export interface CustomAgentErrors {
   id?: string;
+  url?: string;
+  modelUrl?: string;
   env?: string;
   usagePrompt?: string;
 }
@@ -84,6 +102,13 @@ export function customAgentErrors(
   const usagePrompt = draft.usagePrompt.trim();
   if (usagePrompt && !isCustomAgentUsagePrompt(usagePrompt))
     errors.usagePrompt = t("mobile.server.customAgents.usagePromptInvalid");
+  const url = draft.url.trim();
+  if (url) {
+    if (!isCustomAgentUrl(url)) errors.url = t("mobile.server.customAgents.urlInvalid");
+    const modelUrl = draft.modelUrl.trim();
+    if (modelUrl && !isCustomAgentModelUrl(modelUrl)) errors.modelUrl = t("mobile.server.customAgents.modelUrlInvalid");
+    return errors;
+  }
   const names = new Set<string>();
   for (const row of draft.env) {
     if (blank(row)) continue;
@@ -100,26 +125,35 @@ export function customAgentErrors(
 
 export function customAgentReady(draft: CustomAgentDraft, errors: CustomAgentErrors): boolean {
   return (
-    Boolean(draft.name.trim() && draft.id.trim() && draft.command.trim()) &&
+    Boolean(draft.name.trim() && draft.id.trim() && (draft.url.trim() || draft.command.trim())) &&
     !errors.id &&
+    !errors.url &&
+    !errors.modelUrl &&
     !errors.env &&
     !errors.usagePrompt
   );
 }
 
 export function customAgentInput(draft: CustomAgentDraft, saved: CustomAgentSummary | undefined): SaveCustomAgentInput {
+  const url = draft.url.trim();
   return {
     id: draft.id.trim(),
     name: draft.name.trim(),
-    command: draft.command.trim(),
-    args: draft.args.filter((arg, index) => arg !== "" || saved?.args[index] === ""),
-    env: draft.env
-      .filter((row) => !blank(row))
-      .map((row) => {
-        const name = row.key.trim();
-        return { name, value: !row.value && saved?.envNames.includes(name) ? null : row.value };
-      }),
+    command: url ? "" : draft.command.trim(),
+    args: url ? [] : draft.args.filter((arg, index) => arg !== "" || saved?.args[index] === ""),
+    env: url
+      ? []
+      : draft.env
+          .filter((row) => !blank(row))
+          .map((row) => {
+            const name = row.key.trim();
+            return { name, value: !row.value && saved?.envNames.includes(name) ? null : row.value };
+          }),
     usagePrompt: draft.usagePrompt.trim() || null,
+    url: url || null,
+    apiKey: url ? (draft.apiKey === "" ? null : draft.apiKey) : null,
+    modelUrl: url ? draft.modelUrl.trim() || null : null,
+    modelApiKey: url ? (draft.modelApiKey === "" ? null : draft.modelApiKey) : null,
   };
 }
 

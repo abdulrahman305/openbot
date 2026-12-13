@@ -42,6 +42,8 @@ import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 const AGENT_ID_PLACEHOLDER = "my-agent";
 const COMMAND_PLACEHOLDER = "my-agent";
+const URL_PLACEHOLDER = "wss://example.com/acp";
+const MODEL_URL_PLACEHOLDER = "https://api.openai.com/v1";
 const ARGUMENT_PLACEHOLDER = "acp";
 const ENV_NAME_PLACEHOLDER = "NAME";
 const USAGE_PROMPT_PLACEHOLDER = "/usage";
@@ -180,7 +182,9 @@ function CustomAgentForm({
         pendingLabel={saved ? undefined : t("mobile.server.customAgents.adding")}
         onSave={() => void run("save", async () => (await agents.save(customAgentInput(draft, saved))).agents)}
       />
-      <SettingsNote>{t("mobile.server.customAgents.trust")}</SettingsNote>
+      <SettingsNote>
+        {t(draft.url.trim() ? "mobile.server.customAgents.remoteTrust" : "mobile.server.customAgents.trust")}
+      </SettingsNote>
       {saved ? null : (
         <SettingsSection footer={t("mobile.server.customAgents.presetHint")}>
           <SettingsRow
@@ -232,52 +236,116 @@ function CustomAgentForm({
           hint={errors.id ?? t("mobile.server.customAgents.idHint")}
           onChangeText={(id) => edit({ id, idEdited: id.length > 0 })}
         />
-        <SheetFormField
-          label={t("mobile.server.customAgents.command")}
-          isRequired
-          placeholder={COMMAND_PLACEHOLDER}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={CUSTOM_AGENT_LIMITS.command}
-          editable={!busy}
-          value={draft.command}
-          hint={t("mobile.server.customAgents.commandHint")}
-          onChangeText={(command) => edit({ command })}
-        />
+        {agents.remote ? (
+          <SheetFormField
+            label={t("mobile.server.customAgents.url")}
+            placeholder={URL_PLACEHOLDER}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={CUSTOM_AGENT_LIMITS.url}
+            editable={!busy}
+            value={draft.url}
+            hint={errors.url ?? t("mobile.server.customAgents.urlHint")}
+            onChangeText={(url) => edit({ url })}
+          />
+        ) : null}
+        {agents.remote && draft.url.trim() ? (
+          <SheetFormField
+            label={t("mobile.server.customAgents.apiKey")}
+            placeholder={draft.apiKeySaved ? t("mobile.server.customAgents.apiKeyKept") : ""}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            maxLength={CUSTOM_AGENT_LIMITS.apiKey}
+            editable={!busy}
+            value={draft.apiKey}
+            hint={t("mobile.server.customAgents.apiKeyHint")}
+            onChangeText={(apiKey) => edit({ apiKey })}
+          />
+        ) : null}
+        {agents.remote && draft.url.trim() ? (
+          <>
+            <SheetFormField
+              label={t("mobile.server.customAgents.modelUrl")}
+              placeholder={MODEL_URL_PLACEHOLDER}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={CUSTOM_AGENT_LIMITS.url}
+              editable={!busy}
+              value={draft.modelUrl}
+              hint={errors.modelUrl ?? t("mobile.server.customAgents.modelUrlHint")}
+              onChangeText={(modelUrl) => edit({ modelUrl })}
+            />
+            <SheetFormField
+              label={t("mobile.server.customAgents.modelApiKey")}
+              placeholder={draft.modelApiKeySaved ? t("mobile.server.customAgents.modelApiKeyKept") : ""}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              maxLength={CUSTOM_AGENT_LIMITS.apiKey}
+              editable={!busy}
+              value={draft.modelApiKey}
+              hint={t("mobile.server.customAgents.modelApiKeyHint")}
+              onChangeText={(modelApiKey) => edit({ modelApiKey })}
+            />
+          </>
+        ) : null}
+        {draft.url.trim() ? null : (
+          <SheetFormField
+            label={t("mobile.server.customAgents.command")}
+            isRequired
+            placeholder={COMMAND_PLACEHOLDER}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={CUSTOM_AGENT_LIMITS.command}
+            editable={!busy}
+            value={draft.command}
+            hint={t("mobile.server.customAgents.commandHint")}
+            onChangeText={(command) => edit({ command })}
+          />
+        )}
       </View>
-      <ListField
-        key={preset}
-        title={t("mobile.server.customAgents.arguments")}
-        footer={t("mobile.server.customAgents.argumentsHint")}
-        items={draft.args}
-        maxItems={CUSTOM_AGENT_LIMITS.args}
-        maxLength={CUSTOM_AGENT_LIMITS.arg}
-        addLabel={t("mobile.server.customAgents.addArgument")}
-        itemLabel={(position) => t("mobile.server.customAgents.argument", { position })}
-        itemPlaceholder={ARGUMENT_PLACEHOLDER}
-        removeLabel={(position) => t("mobile.server.customAgents.removeArgument", { position })}
-        disabled={busy}
-        onChange={(args) => edit({ args })}
-      />
-      <PairField
-        title={t("mobile.server.customAgents.env")}
-        footer={
-          errors.env ??
-          t(saved?.envNames.length ? "mobile.server.customAgents.envKeptHint" : "mobile.server.customAgents.envHint")
-        }
-        items={draft.env}
-        maxItems={CUSTOM_AGENT_LIMITS.env}
-        maxKeyLength={INPUT_LIMITS.identifier}
-        maxValueLength={CUSTOM_AGENT_LIMITS.envValue}
-        keyPlaceholder={ENV_NAME_PLACEHOLDER}
-        valuePlaceholder={t("mobile.server.customAgents.envValue")}
-        addLabel={t("mobile.server.customAgents.addVariable")}
-        keyLabel={(position) => t("mobile.server.customAgents.variableName", { position })}
-        valueLabel={(position) => t("mobile.server.customAgents.variableValue", { position })}
-        removeLabel={(position) => t("mobile.server.customAgents.removeVariable", { position })}
-        disabled={busy}
-        onChange={(env) => edit({ env })}
-      />
+      {draft.url.trim() ? null : (
+        <>
+          <ListField
+            key={preset}
+            title={t("mobile.server.customAgents.arguments")}
+            footer={t("mobile.server.customAgents.argumentsHint")}
+            items={draft.args}
+            maxItems={CUSTOM_AGENT_LIMITS.args}
+            maxLength={CUSTOM_AGENT_LIMITS.arg}
+            addLabel={t("mobile.server.customAgents.addArgument")}
+            itemLabel={(position) => t("mobile.server.customAgents.argument", { position })}
+            itemPlaceholder={ARGUMENT_PLACEHOLDER}
+            removeLabel={(position) => t("mobile.server.customAgents.removeArgument", { position })}
+            disabled={busy}
+            onChange={(args) => edit({ args })}
+          />
+          <PairField
+            title={t("mobile.server.customAgents.env")}
+            footer={
+              errors.env ??
+              t(
+                saved?.envNames.length
+                  ? "mobile.server.customAgents.envKeptHint"
+                  : "mobile.server.customAgents.envHint",
+              )
+            }
+            items={draft.env}
+            maxItems={CUSTOM_AGENT_LIMITS.env}
+            maxKeyLength={INPUT_LIMITS.identifier}
+            maxValueLength={CUSTOM_AGENT_LIMITS.envValue}
+            keyPlaceholder={ENV_NAME_PLACEHOLDER}
+            valuePlaceholder={t("mobile.server.customAgents.envValue")}
+            addLabel={t("mobile.server.customAgents.addVariable")}
+            keyLabel={(position) => t("mobile.server.customAgents.variableName", { position })}
+            valueLabel={(position) => t("mobile.server.customAgents.variableValue", { position })}
+            removeLabel={(position) => t("mobile.server.customAgents.removeVariable", { position })}
+            disabled={busy}
+            onChange={(env) => edit({ env })}
+          />
+        </>
+      )}
       <SheetFormField
         label={t("mobile.server.customAgents.usagePrompt")}
         placeholder={USAGE_PROMPT_PLACEHOLDER}

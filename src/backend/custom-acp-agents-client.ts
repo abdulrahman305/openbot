@@ -48,9 +48,20 @@ export interface CustomAgentConfig {
   readonly args: readonly string[];
   readonly env: readonly { readonly name: string; readonly value: string }[];
   readonly usagePrompt: string | null;
+  readonly url?: string | null;
+  readonly apiKey?: string | null;
+  readonly modelUrl?: string | null;
+  readonly modelApiKey?: string | null;
 }
 
 export type CustomAgentSource = () => readonly CustomAgentConfig[];
+
+export interface CustomAgentRemote {
+  url: string;
+  apiKey: string | null;
+  modelUrl: string | null;
+  modelApiKey: string | null;
+}
 
 export type CustomAgentChildFactory = (
   config: CustomAgentConfig,
@@ -58,6 +69,7 @@ export type CustomAgentChildFactory = (
   folder: string | null,
   history?: AcpHistoryPersistence,
   launchPath?: string | null,
+  remote?: CustomAgentRemote,
 ) => AgentClient;
 
 const MODEL_LIST_TIMEOUT_MS = 5_000;
@@ -606,14 +618,27 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         return yield* new ProviderClientOperationError({
           cause: new Error(sourceText("error.provider.customAgentMissing")),
         });
-      yield* customStep(() => assertAgentArgs(config.args));
-      const executable = yield* this.#resolve(config.command).pipe(toProviderClientOperationError);
-      if (!executable)
-        return yield* new ProviderClientOperationError({
-          cause: new Error(sourceText("error.provider.customAgentNotFound", { command: config.command })),
-        });
-      yield* customStep(() => assertWindowsScriptArgs(executable, config.args));
-      const launchPath = yield* agentLaunchPath().pipe(toProviderClientOperationError);
+      const remote: CustomAgentRemote | undefined = config.url
+        ? {
+            url: config.url,
+            apiKey: config.apiKey ?? null,
+            modelUrl: config.modelUrl ?? null,
+            modelApiKey: config.modelApiKey ?? null,
+          }
+        : undefined;
+      let executable = "";
+      let launchPath: string | null = null;
+      if (!remote) {
+        yield* customStep(() => assertAgentArgs(config.args));
+        const resolved = yield* this.#resolve(config.command).pipe(toProviderClientOperationError);
+        if (!resolved)
+          return yield* new ProviderClientOperationError({
+            cause: new Error(sourceText("error.provider.customAgentNotFound", { command: config.command })),
+          });
+        executable = resolved;
+        yield* customStep(() => assertWindowsScriptArgs(executable, config.args));
+        launchPath = yield* agentLaunchPath().pipe(toProviderClientOperationError);
+      }
       const prefix = folder === null ? agentId : `${agentId}:${folderTag(folder)}`;
       let child: AgentClient | null = null;
       const history =
@@ -636,7 +661,9 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
                   fragment,
                 ) ?? Effect.void,
             };
-      const created = yield* customStep(() => this.#createChild(config, executable, folder, history, launchPath));
+      const created = yield* customStep(() =>
+        this.#createChild(config, executable, folder, history, launchPath, remote),
+      );
       child = created;
       const route = (sessionId: string) => this.#routedSessionId(created, prefix, sessionId);
       created.on("notification", (notification) => {

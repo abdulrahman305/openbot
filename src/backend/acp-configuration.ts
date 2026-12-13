@@ -9,7 +9,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Exit, Fiber, Schedule, type Scope, Semaphore } from "effect";
-import type { AcpConnection } from "./acp-connection";
+import type { AcpTransport } from "./acp-connection";
 import { type AgentProvider, ProviderModelNotOfferedError, ProviderSettingsConflictError } from "./agent-client";
 import { isRecord } from "./protocol";
 import {
@@ -52,7 +52,7 @@ export interface AcpConfigurationState {
   configOptions: SessionConfigOption[];
   currentModelId: string | null;
   unlistedOverrides?: Map<string, string>;
-  transport?: AcpConnection | null;
+  transport?: AcpTransport | null;
 }
 export interface AcpConfigurationOptions {
   connection(): ClientSideConnection;

@@ -21,6 +21,7 @@ import {
   type RequestPermissionResponse,
   type ResumeSessionRequest,
   type ResumeSessionResponse,
+  type Client as SdkClient,
   type SessionConfigOption,
   type SessionNotification,
   type SessionUpdate,
@@ -46,7 +47,7 @@ import {
   currentModelFromSessionSetup,
   modelsFromSessionSetup,
 } from "./acp-configuration";
-import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
+import { AcpConnection, type AcpConnectionOptions, type AcpTransport } from "./acp-connection";
 import {
   type AcpCompactionNotice,
   type AcpConnectionFailure,
@@ -58,6 +59,7 @@ import {
   type AcpRetryNotice,
   PARTIAL_LIST_RECHECK_MS,
 } from "./acp-flavor";
+import { acpModelProviderRequest, RemoteAcpConnection } from "./acp-remote-connection";
 import {
   foldAcpSubagentTool,
   foldOpenCodeChildUpdate,
@@ -434,7 +436,7 @@ interface AcpThread {
   needsResume: boolean;
   abandonedTurn: boolean;
   openPrompts: number;
-  transport: AcpConnection | null;
+  transport: AcpTransport | null;
   dynamicTools: DynamicToolNamespace[];
   workspaceRoots: string[];
   computerUse: boolean;
@@ -596,6 +598,7 @@ export interface AcpProviderOptions {
   mediaGeneration?: boolean;
   argv: readonly string[];
   env: Record<string, string>;
+  remote?: { url: string; apiKey: string | null; modelUrl?: string | null; modelApiKey?: string | null } | undefined;
   extraEnv?: () => Record<string, string>;
   confine?(target: SpawnTarget): SpawnTarget;
   causeLine?: AcpConnectionOptions["causeLine"];
@@ -656,7 +659,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly turnContext = true;
   readonly #turnContext = new TurnContext();
   readonly #flavor: AcpFlavor;
-  readonly #transport: AcpConnection;
+  readonly #transport: AcpTransport;
   readonly #configuration: AcpConfiguration;
   readonly #requestTimeoutMs: number;
   readonly #cli: AgentCliInfo;
@@ -717,7 +720,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     string,
     Deferred.Deferred<{ thread: { id: string } }, ProviderClientOperationError>
   >();
-  readonly #openingSessionProcesses = new Set<AcpConnection>();
+  readonly #openingSessionProcesses = new Set<AcpTransport>();
   readonly #historyReplays = new Map<string, HistoryReplay>();
   readonly #backgroundReplays = new Map<string, SessionUpdate[]>();
   readonly #openingTurns = new Map<string, number>();
@@ -780,8 +783,38 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
-  #newTransport(exit: (error: Error) => void): AcpConnection {
+  #newTransport(exit: (error: Error) => void): AcpTransport {
     const permissionRequests: PermissionRequestCalls = new Map();
+    const client = (): SdkClient => ({
+      requestPermission: (params) =>
+        runCauseEffect(
+          this.#requestPermission(params).pipe(
+            Effect.ensuring(Effect.sync(() => this.#forgetPermissionRequest(permissionRequests, params))),
+          ),
+        ),
+      sessionUpdate: (params) => this.#sessionUpdate(params),
+      createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
+      extMethod: (method, params) =>
+        runCauseEffect(
+          method.replace(/^_/u, "") === this.#flavor.mcpElicitationMethod
+            ? this.#requestMcpElicitation(params)
+            : this.#requestUserInput(method, params),
+        ),
+      extNotification: (method, params) => this.#extNotification(method, params),
+    });
+    const remote = this.options.remote;
+    if (remote) {
+      return new RemoteAcpConnection({
+        provider: this.options.provider,
+        url: remote.url,
+        apiKey: remote.apiKey,
+        label: () => this.#label,
+        redact: (text) => this.#redact(text),
+        peek: (message) => this.#peekMessage(message, permissionRequests),
+        exit,
+        client,
+      });
+    }
     return new AcpConnection({
       provider: this.options.provider,
       cli: this.#cli,
@@ -802,23 +835,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.emit("diagnostic", message, origin);
       },
       exit,
-      client: () => ({
-        requestPermission: (params) =>
-          runCauseEffect(
-            this.#requestPermission(params).pipe(
-              Effect.ensuring(Effect.sync(() => this.#forgetPermissionRequest(permissionRequests, params))),
-            ),
-          ),
-        sessionUpdate: (params) => this.#sessionUpdate(params),
-        createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
-        extMethod: (method, params) =>
-          runCauseEffect(
-            method.replace(/^_/u, "") === this.#flavor.mcpElicitationMethod
-              ? this.#requestMcpElicitation(params)
-              : this.#requestUserInput(method, params),
-          ),
-        extNotification: (method, params) => this.#extNotification(method, params),
-      }),
+      client,
     });
   }
 
@@ -1684,6 +1701,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#startTimeoutMs = timeoutMs;
     this.#initialization = yield* this.#initializeConnection(connection).pipe(startTimeout);
     const initialization = this.#initialization;
+    yield* this.#configureRemoteModel(connection, initialization).pipe(startTimeout);
     try {
       providerResult(
         yield* Effect.result(
@@ -1782,11 +1800,26 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  /**
+   * Point a remote agent at the model endpoint the user saved, when the agent lets a client set
+   * its provider. An agent without the provider capability keeps the model it was started with.
+   */
+  #configureRemoteModel(
+    connection: ClientSideConnection,
+    initialization: InitializeResponse,
+  ): Effect.Effect<void, ProviderClientOperationError> {
+    const modelUrl = this.options.remote?.modelUrl ?? null;
+    if (!modelUrl || !initialization.agentCapabilities?.providers) return Effect.void;
+    return providerCall(() =>
+      connection.unstable_setProvider(acpModelProviderRequest(modelUrl, this.options.remote?.modelApiKey ?? null)),
+    );
+  }
+
   readonly #startSessionProcess = Effect.fn("AcpAgentClient.startSessionProcess")(function* (
     this: AcpAgentClient,
     owner: () => AcpThread | null,
-  ): Effect.fn.Return<AcpConnection, ProviderClientOperationError> {
-    const transport: AcpConnection = this.#newTransport(() => {
+  ): Effect.fn.Return<AcpTransport, ProviderClientOperationError> {
+    const transport: AcpTransport = this.#newTransport(() => {
       const thread = owner();
       if (thread?.transport !== transport) return;
       thread.needsResume = true;
@@ -1803,6 +1836,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       });
       const connection = yield* providerSync(() => transport.requireConnection());
       const initialization = yield* this.#initializeConnection(connection).pipe(startTimeout);
+      yield* this.#configureRemoteModel(connection, initialization).pipe(startTimeout);
       yield* (this.options.authenticate?.(connection, initialization) ?? Effect.void).pipe(startTimeout);
     }).pipe(
       Effect.catch((failure) => this.#explainSessionEnd(transport, failure.cause).pipe(Effect.flatMap(Effect.fail))),
@@ -1816,7 +1850,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   });
 
   #explainSessionEnd(
-    transport: AcpConnection,
+    transport: AcpTransport,
     error: unknown,
     serverLost = false,
   ): Effect.Effect<ProviderClientOperationError> {
@@ -2128,7 +2162,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const computerUse = computerUseParam(params);
     const agentId = mcpAgentParam(params);
     let threadRef: AcpThread | null = null;
-    let transport: AcpConnection | null = null;
+    let transport: AcpTransport | null = null;
     let closeRelays: Effect.Effect<void> | null = null;
     let relayedServers: RelayedMcpServers = { own: [], byName: new Map() };
     let retained = false;
@@ -4733,7 +4767,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #boundSessionOpen<A>(
     request: Effect.Effect<A, ProviderClientOperationError>,
     method: string,
-    sessionTransport: AcpConnection | null,
+    sessionTransport: AcpTransport | null,
   ) {
     if (!sessionTransport) return this.#whileProcessWrites(request, method);
     const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;

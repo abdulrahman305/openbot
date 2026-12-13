@@ -84,6 +84,7 @@ import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
 import {
   CustomAcpAgentsClient,
   type CustomAgentConfig,
+  type CustomAgentRemote,
   type CustomAgentSource,
   isDeniedWriteLine,
 } from "./custom-acp-agents-client";
@@ -1628,8 +1629,19 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (_cli, timeout, context, confinement) =>
       new CustomAcpAgentsClient(
         () => savedCustomAgents(context),
-        (config, executable, folder, history, launchPath) =>
-          customAgentChild(config, executable, folder, timeout, context, confinement, false, history, launchPath),
+        (config, executable, folder, history, launchPath, remote) =>
+          customAgentChild(
+            config,
+            executable,
+            folder,
+            timeout,
+            context,
+            confinement,
+            false,
+            history,
+            launchPath,
+            remote,
+          ),
         undefined,
         context.history?.("acp"),
         confinement !== undefined,
@@ -1637,8 +1649,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createProfileClient: (_cli, timeout, context) =>
       new CustomAcpAgentsClient(
         () => savedCustomAgents(context),
-        (config, executable, folder, history, launchPath) =>
-          customAgentChild(config, executable, folder, timeout, context, undefined, true, history, launchPath),
+        (config, executable, folder, history, launchPath, remote) =>
+          customAgentChild(config, executable, folder, timeout, context, undefined, true, history, launchPath, remote),
         undefined,
         context.history?.("acp"),
       ),
@@ -1657,12 +1669,17 @@ function customAgentChild(
   profileGeneration: boolean,
   history?: AcpHistoryPersistence,
   launchPath?: string | null,
+  remote?: CustomAgentRemote,
 ): AgentClient {
   const env = {
     ...(launchPath ? { PATH: launchPath } : {}),
     ...Object.fromEntries(config.env.map((entry) => [entry.name, entry.value])),
   };
-  const values = config.env.map((entry) => entry.value);
+  const values = [
+    ...config.env.map((entry) => entry.value),
+    ...(config.apiKey ? [config.apiKey] : []),
+    ...(config.modelApiKey ? [config.modelApiKey] : []),
+  ];
   return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
     launchProcess: context.launchProcess,
     provider: "acp",
@@ -1673,6 +1690,7 @@ function customAgentChild(
     redactValues: () => values,
     argv: config.args,
     env,
+    ...(remote ? { remote } : {}),
     ...(profileGeneration ? { profileGeneration: true } : {}),
     history: profileGeneration ? undefined : history,
     ...(confinement

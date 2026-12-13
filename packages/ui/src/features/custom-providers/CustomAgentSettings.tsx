@@ -40,6 +40,8 @@ import {
 export interface CustomAgentSettingsApi {
   agents: readonly CustomAgentSummary[];
   host?: boolean | undefined;
+  /** Whether agents on a server can be saved. `false` hides the URL field. */
+  remote?: boolean | undefined;
   save: (input: SaveCustomAgentInput) => Promise<CustomProviderRestart>;
   remove: (id: string) => Promise<CustomProviderRestart>;
   check?: ((input: CheckCustomAgentInput) => Promise<CustomAgentCheckResult>) | undefined;
@@ -146,6 +148,7 @@ export function CustomAgentSettings(props: { api: CustomAgentSettingsApi }) {
   }
 
   const detail = (agent: CustomAgentSummary) => {
+    if (agent.url) return agent.url;
     const command = [agent.resolvedCommand ?? agent.command, ...agent.args].join(" ");
     const parts = [agent.resolvedCommand ? command : t("customProvider.agents.commandMissing", { command })];
     if (agent.envNames.length > 0) parts.push(t("customProvider.agents.envCount", { count: agent.envNames.length }));
@@ -276,6 +279,7 @@ export function CustomAgentSettings(props: { api: CustomAgentSettingsApi }) {
         editing={Boolean(form()?.saved)}
         presets={ACP_AGENT_PRESETS}
         host={props.api.host}
+        remote={props.api.remote}
         check={check()}
         onCheck={checkHandler()}
         busy={saving()}

@@ -1,0 +1,11 @@
+### Added
+
+- A custom agent can now be an agent on another server. In Settings > Custom agents, enter the
+  agent's URL and its API key instead of a command. OpenBot connects to that address and sends your
+  messages there, and the agent works on the files of that server. On a joined server, the server
+  must also be on the new version.
+- A custom agent on another server can use any model: enter the model URL and its API key in the
+  same form. Leave both empty to keep the model that the agent already uses.
+- Windows on ARM64: OpenBot now has a native installer for Snapdragon X Elite and other ARM64
+  computers. The built-in agent programs and computer control have no ARM64 build yet, so this
+  installer cannot start them.

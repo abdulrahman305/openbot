@@ -15,7 +15,11 @@ import { decodeRegistryEntries, decodeRegistryInstallResult, decodeRegistryOpera
 import { ACP_REGISTRY_ROUTES } from "@openbot/contracts/team-protocol/acp-registry-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
-import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import { CUSTOM_AGENTS_CAPABILITY, CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import {
+  CUSTOM_AGENTS_V2_CAPABILITY,
+  CUSTOM_AGENTS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-agents-v2";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -71,6 +75,7 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { runTeamEffect } from "@openbot/team-client";
 import {
+  type CustomAgentsRoutes,
   type CustomProviderRoutes,
   cancelProviderAccountCodeLogin,
   cancelProviderAccountSignIn,
@@ -356,13 +361,18 @@ function webProviderAdmin(
   };
 }
 
-function webCustomAgentsApi(request: (serverId?: string) => TeamApiRequest, serverId: string): CustomAgentsEndpointApi {
+function webCustomAgentsApi(
+  request: (serverId?: string) => TeamApiRequest,
+  serverId: string,
+  routes: CustomAgentsRoutes,
+): CustomAgentsEndpointApi {
   return {
-    list: async () => runTeamEffect(listCustomAgents(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    list: async () =>
+      runTeamEffect(listCustomAgents(request(serverId), routes).pipe(Effect.mapError((error) => error.cause))),
     save: async (input) =>
-      runTeamEffect(saveCustomAgent(request(serverId), input).pipe(Effect.mapError((error) => error.cause))),
+      runTeamEffect(saveCustomAgent(request(serverId), input, routes).pipe(Effect.mapError((error) => error.cause))),
     delete: async ({ id }) =>
-      runTeamEffect(deleteCustomAgent(request(serverId), id).pipe(Effect.mapError((error) => error.cause))),
+      runTeamEffect(deleteCustomAgent(request(serverId), id, routes).pipe(Effect.mapError((error) => error.cause))),
   };
 }
 
@@ -730,10 +740,12 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     };
   });
   const customAgentsServerId = createMemo(() => remoteAdminServer(options.server(), CUSTOM_AGENTS_CAPABILITY)?.id);
+  const customAgentsRemote = createMemo(() => serverSupportsCapability(options.server(), CUSTOM_AGENTS_V2_CAPABILITY));
   const customAgentsStore = createMemo(() => {
     const id = customAgentsServerId();
     if (!id) return undefined;
-    const store = createCustomAgentsStore(() => webCustomAgentsApi(options.request, id));
+    const routes = customAgentsRemote() ? CUSTOM_AGENTS_V2_ROUTES : CUSTOM_AGENTS_ROUTES;
+    const store = createCustomAgentsStore(() => webCustomAgentsApi(options.request, id, routes));
     void store.refreshCustomAgents().catch(() => undefined);
     return store;
   });
@@ -743,6 +755,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     const acp = () => status().providers?.find((provider) => provider.id === "acp");
     return {
       host: true,
+      get remote() {
+        return customAgentsRemote();
+      },
       get agents() {
         return store.customAgents();
       },

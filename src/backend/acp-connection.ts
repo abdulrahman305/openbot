@@ -27,9 +27,27 @@ const EXIT_REPORT_WAIT_MS = 2_000;
 const CRASH_LINE = /^(?:F\d{4} \d\d:\d\d:\d\d|FATAL ERROR:|Fatal Python error:|\*\*\* SIG[A-Z]+ .*received)/u;
 const logger = createOpenBotLogger("acp-connection");
 const execFileAsync = promisify(execFile);
-interface ProcessEnd {
+export interface ProcessEnd {
   ending: string;
   detail: string | null;
+}
+
+export interface AcpTransport {
+  readonly running: boolean;
+  readonly ended: Deferred.Deferred<ProcessEnd> | null;
+  readonly lastOutputAt: number;
+  readonly lastStdoutAt: number;
+  readonly connection: ClientSideConnection | null;
+  requireConnection(): ClientSideConnection;
+  start(): void;
+  run(argv: readonly string[], timeoutMs: number): Effect.Effect<void, ProviderClientOperationError>;
+  stop(cleanup: Effect.Effect<void, ProviderClientOperationError>): Effect.Effect<void, ProviderClientOperationError>;
+  explainEnd(
+    error: unknown,
+    ended: Deferred.Deferred<ProcessEnd> | null,
+    serverLost?: boolean,
+  ): Effect.Effect<unknown, ProviderClientOperationError>;
+  explainClose(error: unknown): Error;
 }
 export interface AcpConnectionOptions {
   provider: string;
@@ -49,7 +67,7 @@ export interface AcpConnectionOptions {
   client(): Client;
 }
 
-export class AcpConnection {
+export class AcpConnection implements AcpTransport {
   #process: StreamedProcess | null = null;
   #connection: ClientSideConnection | null = null;
   #ended: Deferred.Deferred<ProcessEnd> | null = null;
@@ -259,31 +277,11 @@ export class AcpConnection {
     ended: Deferred.Deferred<ProcessEnd> | null,
     serverLost = false,
   ): Effect.fn.Return<unknown, ProviderClientOperationError> {
-    if (!ended || this.#stopping || (!serverLost && !isClosedConnection(error)))
-      return yield* providerSync(() => error);
-    const ending = yield* Deferred.await(ended).pipe(
-      Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.succeed(null) }),
-    );
-    if (ending === null) return yield* providerSync(() => error);
-    return yield* providerCall(
-      () =>
-        new AgentProcessExitError(
-          `${this.options.label()} stopped before it answered (${ending.ending}).`,
-          ending.detail,
-          {
-            cause: error,
-          },
-        ),
-    );
+    return yield* explainAcpEnd(this.options.label, this.#stopping, error, ended, serverLost);
   });
 
-  explainClose(error: unknown): unknown {
-    if (!this.#ended || this.#stopping || !isClosedConnection(error)) return error;
-    return new AgentProcessExitError(
-      sourceText("error.provider.acpProcessStopped", { provider: this.options.label() }),
-      null,
-      { cause: error },
-    );
+  explainClose(error: unknown): Error {
+    return explainAcpClose(this.options.label, this.#stopping, this.#ended, error);
   }
 
   #connectionLost(reason: unknown, child: StreamedProcess): void {
@@ -302,6 +300,39 @@ export class AcpConnection {
 function isClosedConnection(error: unknown): boolean {
   const message = error instanceof Error ? error.message : "";
   return message === "ACP connection closed" || message === "ACP client is not running.";
+}
+
+export const explainAcpEnd = Effect.fn("AcpConnection.explainAcpEnd")(function* (
+  label: () => string,
+  stopping: boolean,
+  error: unknown,
+  ended: Deferred.Deferred<ProcessEnd> | null,
+  serverLost = false,
+): Effect.fn.Return<unknown, ProviderClientOperationError> {
+  if (!ended || stopping || (!serverLost && !isClosedConnection(error))) return yield* providerSync(() => error);
+  const ending = yield* Deferred.await(ended).pipe(
+    Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.succeed(null) }),
+  );
+  if (ending === null) return yield* providerSync(() => error);
+  return yield* providerCall(
+    () =>
+      new AgentProcessExitError(`${label()} stopped before it answered (${ending.ending}).`, ending.detail, {
+        cause: error,
+      }),
+  );
+});
+
+export function explainAcpClose(
+  label: () => string,
+  stopping: boolean,
+  ended: Deferred.Deferred<ProcessEnd> | null,
+  error: unknown,
+): Error {
+  if (!ended || stopping || !isClosedConnection(error))
+    return error instanceof Error ? error : new Error(String(error));
+  return new AgentProcessExitError(sourceText("error.provider.acpProcessStopped", { provider: label() }), null, {
+    cause: error,
+  });
 }
 
 const endProcess = Effect.fn("AcpAgentClient.endProcess")(function* (child: StreamedProcess) {

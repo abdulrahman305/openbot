@@ -6,6 +6,8 @@ import {
   CUSTOM_AGENT_ID_PATTERN,
   CUSTOM_AGENT_LIMITS,
   type CustomAgentSummary,
+  isCustomAgentModelUrl,
+  isCustomAgentUrl,
   isCustomAgentUsagePrompt,
   isNewCustomAgentId,
   type SaveCustomAgentInput,
@@ -26,12 +28,22 @@ export interface CustomAcpAgentDraft {
   args: string;
   env: CustomAcpEnvDraft[];
   usagePrompt: string;
+  url: string;
+  apiKey: string;
+  apiKeySaved: boolean;
+  modelUrl: string;
+  modelApiKey: string;
+  modelApiKeySaved: boolean;
 }
 
 export interface CustomAcpAgentErrors {
   agentId?: string;
   displayName?: string;
   command?: string;
+  url?: string;
+  apiKey?: string;
+  modelUrl?: string;
+  modelApiKey?: string;
   usagePrompt?: string;
   envRows: (string | undefined)[];
 }
@@ -50,7 +62,20 @@ export type AcpAgentCheck =
   | { status: "failed"; message: string };
 
 export function emptyCustomAcpAgentDraft(): CustomAcpAgentDraft {
-  return { agentId: "", displayName: "", command: "", args: "", env: [{ name: "", value: "" }], usagePrompt: "" };
+  return {
+    agentId: "",
+    displayName: "",
+    command: "",
+    args: "",
+    env: [{ name: "", value: "" }],
+    usagePrompt: "",
+    url: "",
+    apiKey: "",
+    apiKeySaved: false,
+    modelUrl: "",
+    modelApiKey: "",
+    modelApiKeySaved: false,
+  };
 }
 
 export function presetAcpAgentDraft(preset: AcpAgentPreset): CustomAcpAgentDraft {
@@ -61,6 +86,12 @@ export function presetAcpAgentDraft(preset: AcpAgentPreset): CustomAcpAgentDraft
     args: formatAgentArgs(preset.args),
     env: [{ name: "", value: "" }],
     usagePrompt: "",
+    url: "",
+    apiKey: "",
+    apiKeySaved: false,
+    modelUrl: "",
+    modelApiKey: "",
+    modelApiKeySaved: false,
   };
 }
 
@@ -75,6 +106,12 @@ export function savedAcpAgentDraft(agent: CustomAgentSummary): CustomAcpAgentDra
         ? agent.envNames.map((name) => ({ name, value: "", savedName: name }))
         : [{ name: "", value: "" }],
     usagePrompt: agent.usagePrompt ?? "",
+    url: agent.url ?? "",
+    apiKey: "",
+    apiKeySaved: agent.hasApiKey === true,
+    modelUrl: agent.modelUrl ?? "",
+    modelApiKey: "",
+    modelApiKeySaved: agent.hasModelApiKey === true,
   };
 }
 
@@ -106,12 +143,27 @@ export function validateCustomAcpAgent(
     errors.displayName = t("customProvider.error.displayNameLength", { max: INPUT_LIMITS.agentName });
   }
 
-  if (!draft.command.trim()) errors.command = t("customProvider.acp.error.commandRequired");
-
   const usagePrompt = draft.usagePrompt.trim();
   if (usagePrompt && !isCustomAgentUsagePrompt(usagePrompt)) {
     errors.usagePrompt = t("customProvider.acp.error.usagePromptInvalid", { max: CUSTOM_AGENT_LIMITS.usagePrompt });
   }
+
+  const url = draft.url.trim();
+  if (url) {
+    if (!isCustomAgentUrl(url)) errors.url = t("customProvider.acp.error.urlInvalid");
+    if (draft.apiKey.length > CUSTOM_AGENT_LIMITS.apiKey) {
+      errors.apiKey = t("customProvider.acp.error.apiKeyLength", { max: CUSTOM_AGENT_LIMITS.apiKey });
+    }
+    if (draft.modelUrl.trim() && !isCustomAgentModelUrl(draft.modelUrl.trim())) {
+      errors.modelUrl = t("customProvider.acp.error.modelUrlInvalid");
+    }
+    if (draft.modelApiKey.length > CUSTOM_AGENT_LIMITS.apiKey) {
+      errors.modelApiKey = t("customProvider.acp.error.modelApiKeyLength", { max: CUSTOM_AGENT_LIMITS.apiKey });
+    }
+    return errors;
+  }
+
+  if (!draft.command.trim()) errors.command = t("customProvider.acp.error.commandRequired");
 
   const names = new Set<string>();
   draft.env.forEach((row, index) => {
@@ -131,7 +183,15 @@ export function validateCustomAcpAgent(
 
 export function hasCustomAcpAgentError(errors: CustomAcpAgentErrors): boolean {
   return Boolean(
-    errors.agentId || errors.displayName || errors.command || errors.usagePrompt || errors.envRows.some(Boolean),
+    errors.agentId ||
+      errors.displayName ||
+      errors.command ||
+      errors.url ||
+      errors.apiKey ||
+      errors.modelUrl ||
+      errors.modelApiKey ||
+      errors.usagePrompt ||
+      errors.envRows.some(Boolean),
   );
 }
 
@@ -149,6 +209,12 @@ export function customAcpAgentValue(draft: CustomAcpAgentDraft): CustomAcpAgentD
         ...(row.savedName === undefined ? {} : { savedName: row.savedName }),
       })),
     usagePrompt: draft.usagePrompt.trim(),
+    url: draft.url.trim(),
+    apiKey: draft.apiKey,
+    apiKeySaved: draft.apiKeySaved,
+    modelUrl: draft.modelUrl.trim(),
+    modelApiKey: draft.modelApiKey,
+    modelApiKeySaved: draft.modelApiKeySaved,
   };
 }
 
@@ -187,22 +253,32 @@ function draftEnv(draft: CustomAcpAgentDraft): SaveCustomAgentInput["env"] {
 
 export function customAgentInput(draft: CustomAcpAgentDraft): SaveCustomAgentInput {
   const value = customAcpAgentValue(draft);
+  const remote = value.url.length > 0;
   return {
     id: value.agentId,
     name: value.displayName,
-    command: value.command,
-    args: draftArgs(value.args),
-    env: draftEnv(value),
+    command: remote ? "" : value.command,
+    args: remote ? [] : draftArgs(value.args),
+    env: remote ? [] : draftEnv(value),
     usagePrompt: value.usagePrompt || null,
+    url: remote ? value.url : null,
+    apiKey: remote ? (value.apiKey === "" ? null : value.apiKey) : null,
+    modelUrl: remote ? value.modelUrl || null : null,
+    modelApiKey: remote ? (value.modelApiKey === "" ? null : value.modelApiKey) : null,
   };
 }
 
 export function customAgentCheckInput(draft: CustomAcpAgentDraft, savedAgentId?: string): CheckCustomAgentInput {
   const value = customAcpAgentValue(draft);
+  const remote = value.url.length > 0;
   return {
-    command: value.command,
-    args: draftArgs(value.args),
-    env: draftEnv(value),
+    command: remote ? "" : value.command,
+    args: remote ? [] : draftArgs(value.args),
+    env: remote ? [] : draftEnv(value),
     ...(savedAgentId === undefined ? {} : { savedAgentId }),
+    url: remote ? value.url : null,
+    apiKey: remote ? (value.apiKey === "" ? null : value.apiKey) : null,
+    modelUrl: remote ? value.modelUrl || null : null,
+    modelApiKey: remote ? (value.modelApiKey === "" ? null : value.modelApiKey) : null,
   };
 }

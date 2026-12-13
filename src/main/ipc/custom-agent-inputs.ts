@@ -4,8 +4,11 @@ import {
   CUSTOM_AGENT_LIMITS,
   type CustomAgentEnvInput,
   type DeleteCustomAgentInput,
+  isCustomAgentApiKey,
   isCustomAgentEnvName,
   isCustomAgentId,
+  isCustomAgentModelUrl,
+  isCustomAgentUrl,
   isCustomAgentUsagePrompt,
   type SaveCustomAgentInput,
 } from "@openbot/contracts/ipc";
@@ -63,15 +66,38 @@ function parseUsagePrompt(value: unknown): string | null {
   return value.trim();
 }
 
+function parseUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (!isCustomAgentUrl(value)) throw new Error(sourceText("error.provider.customAgentUrlInvalid"));
+  return value.trim();
+}
+
+function parseApiKey(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (!isCustomAgentApiKey(value)) throw new Error(sourceText("error.provider.customAgentApiKeyInvalid"));
+  return value;
+}
+
+function parseModelUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (!isCustomAgentModelUrl(value)) throw new Error(sourceText("error.provider.customAgentModelUrlInvalid"));
+  return value.trim();
+}
+
 export function parseSaveCustomAgent(input: unknown): SaveCustomAgentInput {
   if (!isObject(input)) throw new Error(sourceText("error.provider.customAgentCommandInvalid"));
+  const url = parseUrl(input.url);
   return {
     id: parseAgentId(input.id),
     name: requireString(input.name, "Display name", INPUT_LIMITS.agentName).trim(),
-    command: parseCommand(input.command),
-    args: parseArgs(input.args),
-    env: parseEnv(input.env),
+    command: url ? "" : parseCommand(input.command),
+    args: url ? [] : parseArgs(input.args),
+    env: url ? [] : parseEnv(input.env),
     usagePrompt: parseUsagePrompt(input.usagePrompt),
+    url,
+    apiKey: url ? parseApiKey(input.apiKey) : null,
+    modelUrl: url ? parseModelUrl(input.modelUrl) : null,
+    modelApiKey: url ? parseApiKey(input.modelApiKey) : null,
   };
 }
 
@@ -82,10 +108,15 @@ export function parseDeleteCustomAgent(input: unknown): DeleteCustomAgentInput {
 
 export function parseCheckCustomAgent(input: unknown): CheckCustomAgentInput {
   if (!isObject(input)) throw new Error(sourceText("error.provider.customAgentCommandInvalid"));
+  const url = parseUrl(input.url);
   return {
-    command: parseCommand(input.command),
-    args: parseArgs(input.args),
-    env: parseEnv(input.env),
+    command: url ? "" : parseCommand(input.command),
+    args: url ? [] : parseArgs(input.args),
+    env: url ? [] : parseEnv(input.env),
     ...(input.savedAgentId === undefined ? {} : { savedAgentId: parseAgentId(input.savedAgentId) }),
+    url,
+    apiKey: url ? parseApiKey(input.apiKey) : null,
+    modelUrl: url ? parseModelUrl(input.modelUrl) : null,
+    modelApiKey: url ? parseApiKey(input.modelApiKey) : null,
   };
 }

@@ -11,6 +11,8 @@ export const CUSTOM_AGENT_LIMITS = {
   arg: 1_024,
   env: 16,
   envValue: 4_096,
+  url: 2_048,
+  apiKey: 4_096,
   capabilities: 32,
   checkModels: 256,
   usagePrompt: 256,
@@ -31,6 +33,10 @@ export interface SaveCustomAgentInput {
   args: string[];
   env: CustomAgentEnvInput[];
   usagePrompt: string | null;
+  url?: string | null;
+  apiKey?: string | null;
+  modelUrl?: string | null;
+  modelApiKey?: string | null;
 }
 
 export interface DeleteCustomAgentInput {
@@ -45,6 +51,10 @@ export interface CustomAgentSummary {
   envNames: string[];
   usagePrompt?: string | null | undefined;
   resolvedCommand: string | null;
+  url?: string | null;
+  hasApiKey?: boolean;
+  modelUrl?: string | null;
+  hasModelApiKey?: boolean;
 }
 
 export interface CustomAgentUsage {
@@ -62,6 +72,10 @@ export interface CheckCustomAgentInput {
   args: string[];
   env: CustomAgentEnvInput[];
   savedAgentId?: string;
+  url?: string | null;
+  apiKey?: string | null;
+  modelUrl?: string | null;
+  modelApiKey?: string | null;
 }
 
 export interface CustomAgentCheckResult {
@@ -95,12 +109,38 @@ export function isCustomAgentEnvName(value: unknown): value is string {
   return isBoundedString(value, INPUT_LIMITS.identifier) && CUSTOM_AGENT_ENV_NAME_PATTERN.test(value);
 }
 
+export function isCustomAgentUrl(value: unknown): value is string {
+  if (!isBoundedString(value, CUSTOM_AGENT_LIMITS.url) || /[\0\r\n]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return ["ws:", "wss:", "http:", "https:"].includes(url.protocol) && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function isCustomAgentApiKey(value: unknown): value is string {
+  return isBoundedString(value, CUSTOM_AGENT_LIMITS.apiKey) && !/[\0\r\n]/.test(value);
+}
+
+export function isCustomAgentModelUrl(value: unknown): value is string {
+  if (!isBoundedString(value, CUSTOM_AGENT_LIMITS.url) || /[\0\r\n]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function isCustomAgentSummary(value: unknown): value is CustomAgentSummary {
   return (
     isDynamicRecord(value) &&
     !("env" in value) &&
     !("secret" in value) &&
     !("value" in value) &&
+    !("apiKey" in value) &&
+    !("modelApiKey" in value) &&
     isString(value.id) &&
     isCustomAgentId(value.id) &&
     isBoundedString(value.name, INPUT_LIMITS.agentName) &&
@@ -110,7 +150,11 @@ export function isCustomAgentSummary(value: unknown): value is CustomAgentSummar
     value.envNames.length <= CUSTOM_AGENT_LIMITS.env &&
     value.envNames.every(isCustomAgentEnvName) &&
     (value.usagePrompt === undefined || value.usagePrompt === null || isCustomAgentUsagePrompt(value.usagePrompt)) &&
-    isNullableBoundedString(value.resolvedCommand, CUSTOM_AGENT_LIMITS.command)
+    isNullableBoundedString(value.resolvedCommand, CUSTOM_AGENT_LIMITS.command) &&
+    (value.url === undefined || value.url === null || isCustomAgentUrl(value.url)) &&
+    (value.hasApiKey === undefined || typeof value.hasApiKey === "boolean") &&
+    (value.modelUrl === undefined || value.modelUrl === null || isCustomAgentModelUrl(value.modelUrl)) &&
+    (value.hasModelApiKey === undefined || typeof value.hasModelApiKey === "boolean")
   );
 }
 

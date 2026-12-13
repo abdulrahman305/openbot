@@ -567,6 +567,11 @@ export const messages = defineMessages("error.provider", {
   "error.provider.customAgentCommandInvalid":
     "The command must be a full path, a path that starts with ~/, or a command name with no spaces.",
   "error.provider.customAgentArgsInvalid": "An argument cannot contain a line break. Use at most 32 arguments.",
+  "error.provider.customAgentUrlInvalid":
+    "The URL must start with wss://, ws://, https:// or http://, and cannot contain a line break.",
+  "error.provider.customAgentApiKeyInvalid": "The API key cannot contain a line break. Use at most 4096 characters.",
+  "error.provider.customAgentModelUrlInvalid":
+    "The model URL must start with https:// or http://, and cannot contain a line break.",
   "error.provider.customAgentWindowsScript":
     "A .cmd or .bat command can take only letters, numbers and - _ . , : = @ + / \\ in its arguments.",
   "error.provider.customAgentNotFound": "OpenBot cannot find {command}. Enter the full path of the command.",

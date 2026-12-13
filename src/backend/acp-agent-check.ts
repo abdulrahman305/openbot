@@ -121,7 +121,7 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
                 Effect.orElseSucceed(() => []),
               )
             : [];
-          return checkResult(initialization, target.executable, models);
+          return checkResult(initialization, basename(target.executable), models);
         }).pipe(
           Effect.mapError((error) => {
             keepStderrLine(pendingStderr);
@@ -159,9 +159,13 @@ function readableDetail(line: string): string {
   return ` ${Array.from(line).slice(0, DETAIL_LIMIT).join("")}`;
 }
 
-function checkResult(initialization: InitializeResponse, executable: string, models: string[]): CustomAgentCheckResult {
+export function checkResult(
+  initialization: InitializeResponse,
+  fallbackName: string,
+  models: string[],
+): CustomAgentCheckResult {
   const info = initialization.agentInfo;
-  const agentName = (info?.title || info?.name || basename(executable)).slice(0, INPUT_LIMITS.agentName);
+  const agentName = (info?.title || info?.name || fallbackName).slice(0, INPUT_LIMITS.agentName);
   const version = info?.version ? info.version.slice(0, 160) : null;
   return {
     agentName,
@@ -172,7 +176,7 @@ function checkResult(initialization: InitializeResponse, executable: string, mod
   };
 }
 
-function modelNames(models: readonly AcpModel[]): string[] {
+export function modelNames(models: readonly AcpModel[]): string[] {
   const names = new Set<string>();
   for (const model of models) {
     const name = (model.name.trim() || model.id).slice(0, INPUT_LIMITS.modelName);

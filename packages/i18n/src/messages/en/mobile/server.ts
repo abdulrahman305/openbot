@@ -1603,6 +1603,22 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.customAgents.command": "Command",
   "mobile.server.customAgents.commandHint":
     "The program to start on the computer of this server. A name without a path is found on its PATH.",
+  "mobile.server.customAgents.url": "Agent URL",
+  "mobile.server.customAgents.urlHint":
+    "Leave empty to start a program on the server. For an agent on another server, enter its wss:// address.",
+  "mobile.server.customAgents.urlInvalid": "Enter an address that starts with wss://, ws://, https:// or http://.",
+  "mobile.server.customAgents.apiKey": "API key",
+  "mobile.server.customAgents.apiKeyHint": "The agent uses it to check who you are. Leave empty to keep the saved key.",
+  "mobile.server.customAgents.apiKeyKept": "Saved. Leave empty to keep it.",
+  "mobile.server.customAgents.modelUrl": "Model URL",
+  "mobile.server.customAgents.modelUrlHint":
+    "Optional. The model endpoint that the agent uses. Leave empty to keep the model of the agent.",
+  "mobile.server.customAgents.modelUrlInvalid": "Enter an address that starts with https:// or http://.",
+  "mobile.server.customAgents.modelApiKey": "Model API key",
+  "mobile.server.customAgents.modelApiKeyHint": "The key for the model endpoint. Leave empty to keep the saved key.",
+  "mobile.server.customAgents.modelApiKeyKept": "Saved. Leave empty to keep it.",
+  "mobile.server.customAgents.remoteTrust":
+    "This agent runs on another server. OpenBot sends your messages to that server. The agent works on the files of that server. Add only an agent that you trust.",
   "mobile.server.customAgents.arguments": "Arguments",
   "mobile.server.customAgents.argumentsHint": "One argument in each field.",
   "mobile.server.customAgents.argument": "Argument {position}",

@@ -11,6 +11,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Semaphore } from "effect";
 import { checkAcpAgent } from "../backend/acp-agent-check";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "../backend/acp-agent-command";
+import { checkRemoteAcpAgent } from "../backend/acp-remote-check";
 import { AgentLifecycleFailed, type AgentService } from "../backend/agent-service";
 import { agentLaunchPath } from "../backend/cli";
 import type { CustomAgentStore } from "./custom-agent-store";
@@ -18,9 +19,13 @@ import { ProviderRuntimeFailure, runtimeSync, toProviderRuntimeFailure } from ".
 
 export interface CustomAgentChangeDependencies {
   service: Pick<AgentService, "saveCustomAgent" | "removeCustomAgent" | "reloadCustomAgents" | "customAgentUsage">;
-  customAgents: Pick<CustomAgentStore, "list" | "save" | "remove" | "checkEnv" | "assertWritable">;
+  customAgents: Pick<
+    CustomAgentStore,
+    "list" | "save" | "remove" | "checkEnv" | "checkApiKey" | "checkModelApiKey" | "assertWritable"
+  >;
   resolve?: typeof resolveAgentCommand;
   check?: typeof checkAcpAgent;
+  checkRemote?: typeof checkRemoteAcpAgent;
 }
 
 export interface CustomAgentChanges {
@@ -40,6 +45,7 @@ export function createCustomAgentChanges({
   customAgents,
   resolve = resolveAgentCommand,
   check = checkAcpAgent,
+  checkRemote = checkRemoteAcpAgent,
 }: CustomAgentChangeDependencies): CustomAgentChanges {
   const gate = Semaphore.makeUnsafe(1);
   function serialize<T>(run: () => Effect.Effect<T, ProviderRuntimeFailure>): Effect.Effect<T, ProviderRuntimeFailure> {
@@ -49,7 +55,7 @@ export function createCustomAgentChanges({
   const save = Effect.fn("CustomAgentChanges.save")(function* (input: SaveCustomAgentInput) {
     if (!isNewCustomAgentId(input.id) && !(yield* customAgents.list()).some((agent) => agent.id === input.id))
       return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.customAgentIdInvalid")) });
-    yield* runtimeSync(() => assertAgentArgs(input.args));
+    if (!input.url) yield* runtimeSync(() => assertAgentArgs(input.args));
     yield* service
       .saveCustomAgent(() =>
         customAgents
@@ -77,7 +83,9 @@ export function createCustomAgentChanges({
             (current === null) !== (expected === null) ||
             (current &&
               expected &&
-              (current.command !== expected.command || JSON.stringify(current.args) !== JSON.stringify(expected.args)))
+              (current.command !== expected.command ||
+                current.url !== expected.url ||
+                JSON.stringify(current.args) !== JSON.stringify(expected.args)))
           ) {
             return yield* new ProviderRuntimeFailure({
               cause: new Error(sourceText("error.provider.registryBindingChanged")),
@@ -125,6 +133,14 @@ export function createCustomAgentChanges({
       ),
     check: (input) =>
       Effect.fn("CustomAgentChanges.check")(function* () {
+        if (input.url) {
+          const apiKey = customAgents.checkApiKey(input.apiKey ?? null, input.url, input.savedAgentId);
+          const modelUrl = input.modelUrl ?? null;
+          const modelApiKey = customAgents.checkModelApiKey(input.modelApiKey ?? null, modelUrl, input.savedAgentId);
+          return yield* checkRemote({ url: input.url, apiKey, modelUrl, modelApiKey, listModels: true }).pipe(
+            toProviderRuntimeFailure,
+          );
+        }
         yield* runtimeSync(() => assertAgentArgs(input.args));
         const env = yield* runtimeSync(() => customAgents.checkEnv(input.env, input.savedAgentId));
         const executable = yield* resolve(input.command).pipe(toProviderRuntimeFailure);

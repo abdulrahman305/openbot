@@ -59,7 +59,11 @@ import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/clau
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
-import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import { CUSTOM_AGENTS_CAPABILITY, CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import {
+  CUSTOM_AGENTS_V2_CAPABILITY,
+  CUSTOM_AGENTS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-agents-v2";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -401,6 +405,9 @@ function compactWindowAdmin(request: TeamApiRequest, has: (capability: string) =
 
 export function createProviderAdmin(request: TeamApiRequest, capabilities: readonly string[]) {
   const has = (capability: string) => capabilities.includes(capability);
+  // A host that does not serve the v2 routes cannot save a remote agent, so the screen hides the
+  // URL field for it.
+  const customAgentsRoutes = () => (has(CUSTOM_AGENTS_V2_CAPABILITY) ? CUSTOM_AGENTS_V2_ROUTES : CUSTOM_AGENTS_ROUTES);
   const runtimeRoutes = has(PROVIDERS_V8_CAPABILITY)
     ? PROVIDERS_V8_ROUTES
     : has(PROVIDERS_V5_CAPABILITY)
@@ -546,10 +553,12 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
       : null,
     customAgents: has(CUSTOM_AGENTS_CAPABILITY)
       ? {
-          list: (): Promise<CustomAgentSummary[]> => runTeamRequest(listCustomAgents(request)),
+          remote: has(CUSTOM_AGENTS_V2_CAPABILITY),
+          list: (): Promise<CustomAgentSummary[]> => runTeamRequest(listCustomAgents(request, customAgentsRoutes())),
           save: (input: SaveCustomAgentInput): Promise<CustomAgentResult> =>
-            runTeamRequest(saveCustomAgent(request, input)),
-          remove: (id: string): Promise<CustomAgentResult> => runTeamRequest(deleteCustomAgent(request, id)),
+            runTeamRequest(saveCustomAgent(request, input, customAgentsRoutes())),
+          remove: (id: string): Promise<CustomAgentResult> =>
+            runTeamRequest(deleteCustomAgent(request, id, customAgentsRoutes())),
         }
       : null,
     registry: has(ACP_REGISTRY_CAPABILITY)

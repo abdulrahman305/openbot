@@ -244,6 +244,8 @@ export class AcpRegistry {
         args: prepared.args,
         env: Object.entries(prepared.env).map(([name, value]) => ({ name, value })),
         usagePrompt: old?.usagePrompt ?? null,
+        url: null,
+        apiKey: null,
       };
       const record: Installed = {
         registryId: entry.id,
@@ -301,6 +303,8 @@ export class AcpRegistry {
             args: old.args,
             env: old.envNames.map((name) => ({ name, value: null })),
             usagePrompt: old.usagePrompt ?? null,
+            url: null,
+            apiKey: null,
           },
           current,
         );

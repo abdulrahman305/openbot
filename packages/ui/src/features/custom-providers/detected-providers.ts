@@ -101,5 +101,11 @@ export function detectedAgentDraft(provider: Extract<DetectedProvider, { kind: "
     args: provider.args,
     env: names.length > 0 ? names.map((name) => ({ name, value: "", savedName: name })) : [{ name: "", value: "" }],
     usagePrompt: (provider.added && provider.usagePrompt) || "",
+    url: "",
+    apiKey: "",
+    apiKeySaved: false,
+    modelUrl: "",
+    modelApiKey: "",
+    modelApiKeySaved: false,
   };
 }

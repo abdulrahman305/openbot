@@ -2678,9 +2678,17 @@ to the network is its own choice. Check agent starts it once in an empty tempora
 To find agents, OpenBot looks up the names of known agents on your `PATH` and in the folders you
 add under Local detection. It does not start a file that it finds.
 
-The command, arguments, and environment names are in `custom-agents.json` in the app profile. The
-environment values are encrypted with the operating system's secret storage, go only to that
-process, and are not in a screen, log, data export, or diagnostics report; the data export lists
+A custom agent can also be an agent on another server, named by its URL. OpenBot opens a WebSocket
+connection to that address and sends prompts, attachments, and tool results to it. The agent works
+on the files of that server, not on this computer. The API key goes only to that address, in the
+`Authorization` header. Check agent connects to the address, sends `initialize`, opens one session
+to read the agent's models, and closes the connection. On a joined server, the URL and the key are
+saved on that server.
+
+The command, arguments, environment names, URL, and whether an API key is saved are in
+`custom-agents.json` in the app profile. The
+environment values and the API key are encrypted with the operating system's secret storage, go only to that
+process or address, and are not in a screen, log, data export, or diagnostics report; the data export lists
 them under `scope.excludes`. Custom agents stay on this computer: OpenBot does not show them to
 team members.
 

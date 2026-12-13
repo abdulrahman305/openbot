@@ -60,6 +60,7 @@ import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protoco
 import { CONVERSATION_FILE_SEARCH_ROUTES } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import { CUSTOM_AGENTS_V2_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v2";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
@@ -301,6 +302,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   CUSTOM_PROVIDER_EDIT_ROUTES.customList,
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList,
   CUSTOM_AGENTS_ROUTES.list,
+  CUSTOM_AGENTS_V2_ROUTES.list,
   PROVIDERS_ADMIN_ROUTES.runtimesStatus,
   PROVIDERS_RUNTIMES_V2_ROUTES.runtimesStatus,
   USAGE_CREDITS_ROUTES.list,
@@ -441,6 +443,8 @@ const WORKSPACE_PATHS: ReadonlySet<string> = new Set([
   HERMES_IMPORT_ROUTES.apply,
   CUSTOM_AGENTS_ROUTES.save,
   CUSTOM_AGENTS_ROUTES.delete,
+  CUSTOM_AGENTS_V2_ROUTES.save,
+  CUSTOM_AGENTS_V2_ROUTES.delete,
   HOST_AGENT_LIMIT_ROUTES.update,
   ...Object.values(ROUTINES_ONCE_ROUTES),
   ...Object.values(ROUTINE_FLOWS_ROUTES),

@@ -378,6 +378,7 @@ import {
 import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import { CUSTOM_AGENTS_V2_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v2";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import type { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
@@ -2189,22 +2190,37 @@ export function deleteCustomProvider(
   return adminCall(() => request("POST", routes.customDelete, decodeCustomProviderResult, { id: input.id }));
 }
 
-export function listCustomAgents(request: TeamApiRequest): Effect.Effect<CustomAgentSummary[], TeamAdminRequestError> {
-  return adminCall(() => request("POST", CUSTOM_AGENTS_ROUTES.list, decodeCustomAgentSummaries, {}));
+export type CustomAgentsRoutes = typeof CUSTOM_AGENTS_ROUTES | typeof CUSTOM_AGENTS_V2_ROUTES;
+
+export function listCustomAgents(
+  request: TeamApiRequest,
+  routes: CustomAgentsRoutes = CUSTOM_AGENTS_ROUTES,
+): Effect.Effect<CustomAgentSummary[], TeamAdminRequestError> {
+  return adminCall(() => request("POST", routes.list, decodeCustomAgentSummaries, {}));
 }
 
 export function saveCustomAgent(
   request: TeamApiRequest,
   input: SaveCustomAgentInput,
+  routes: CustomAgentsRoutes = CUSTOM_AGENTS_ROUTES,
 ): Effect.Effect<CustomAgentResult, TeamAdminRequestError> {
   return adminCall(() =>
-    request("POST", CUSTOM_AGENTS_ROUTES.save, decodeCustomAgentResult, {
+    request("POST", routes.save, decodeCustomAgentResult, {
       id: input.id,
       name: input.name,
       command: input.command,
       args: [...input.args],
       env: input.env.map(({ name, value }) => ({ name, value })),
       usagePrompt: input.usagePrompt,
+      // The v1 codec drops these, so a v1 request stays what it was.
+      ...(routes === CUSTOM_AGENTS_V2_ROUTES
+        ? {
+            url: input.url ?? null,
+            apiKey: input.apiKey ?? null,
+            modelUrl: input.modelUrl ?? null,
+            modelApiKey: input.modelApiKey ?? null,
+          }
+        : {}),
     }),
   );
 }
@@ -2212,8 +2228,9 @@ export function saveCustomAgent(
 export function deleteCustomAgent(
   request: TeamApiRequest,
   id: string,
+  routes: CustomAgentsRoutes = CUSTOM_AGENTS_ROUTES,
 ): Effect.Effect<CustomAgentResult, TeamAdminRequestError> {
-  return adminCall(() => request("POST", CUSTOM_AGENTS_ROUTES.delete, decodeCustomAgentResult, { id }));
+  return adminCall(() => request("POST", routes.delete, decodeCustomAgentResult, { id }));
 }
 
 export function getHostReleaseStatus(request: TeamApiRequest): Effect.Effect<HostReleaseStatus, TeamAdminRequestError> {

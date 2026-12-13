@@ -7,6 +7,7 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { CUSTOM_AGENTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v2";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
@@ -625,6 +626,7 @@ function ServerSettings() {
     });
   });
   const customAgents: CustomAgentSettingsApi = {
+    remote: true,
     get agents() {
       return localAgents.customAgents();
     },
@@ -646,6 +648,9 @@ function ServerSettings() {
   };
   const hostAgentSettings: CustomAgentSettingsApi = {
     host: true,
+    get remote() {
+      return serverSupportsCapability(activeServer(), CUSTOM_AGENTS_V2_CAPABILITY);
+    },
     get agents() {
       return hostCustomAgents.customAgents();
     },

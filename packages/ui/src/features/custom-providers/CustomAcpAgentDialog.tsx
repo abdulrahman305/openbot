@@ -66,6 +66,8 @@ interface CustomAcpAgentDialogProps {
   onCancel: () => void;
   onBack?: (() => void) | undefined;
   host?: boolean | undefined;
+  /** Whether an agent on a server can be saved. `false` hides the URL field. */
+  remote?: boolean | undefined;
 }
 
 export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
@@ -141,6 +143,7 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
       state.displayName = next.displayName;
       state.command = next.command;
       state.args = next.args;
+      state.url = next.url;
     });
   }
 
@@ -262,67 +265,155 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
                   />
                 </Field>
 
-                <Field
-                  label={t("customProvider.acp.command")}
-                  description={t(
-                    props.host ? "customProvider.acp.commandHintServer" : "customProvider.acp.commandHint",
-                  )}
-                  error={shown()?.command}
-                  required
-                >
-                  <Input
-                    class="custom-acp-code"
-                    value={draft.command}
-                    onValueChange={(value) =>
+                <Show when={props.remote !== false}>
+                  <Field
+                    label={t("customProvider.acp.url")}
+                    description={t(props.host ? "customProvider.acp.urlHintServer" : "customProvider.acp.urlHint")}
+                    error={shown()?.url}
+                  >
+                    <Input
+                      class="custom-acp-code"
+                      value={draft.url}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.url = value;
+                        })
+                      }
+                      placeholder={t("customProvider.acp.urlPlaceholder")}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={CUSTOM_AGENT_LIMITS.url}
+                      disabled={busy()}
+                    />
+                  </Field>
+                </Show>
+
+                <Show when={props.remote !== false && draft.url.trim()}>
+                  <Field
+                    label={t("customProvider.acp.apiKey")}
+                    description={t("customProvider.acp.apiKeyHint")}
+                    error={shown()?.apiKey}
+                  >
+                    <Input
+                      type="password"
+                      value={draft.apiKey}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.apiKey = value;
+                        })
+                      }
+                      placeholder={draft.apiKeySaved ? t("customProvider.acp.apiKeyKeptPlaceholder") : ""}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={CUSTOM_AGENT_LIMITS.apiKey}
+                      disabled={busy()}
+                    />
+                  </Field>
+                  <Field
+                    label={t("customProvider.acp.modelUrl")}
+                    description={t("customProvider.acp.modelUrlHint")}
+                    error={shown()?.modelUrl}
+                  >
+                    <Input
+                      class="custom-acp-code"
+                      value={draft.modelUrl}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.modelUrl = value;
+                        })
+                      }
+                      placeholder={t("customProvider.acp.modelUrlPlaceholder")}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={CUSTOM_AGENT_LIMITS.url}
+                      disabled={busy()}
+                    />
+                  </Field>
+                  <Field
+                    label={t("customProvider.acp.modelApiKey")}
+                    description={t("customProvider.acp.modelApiKeyHint")}
+                    error={shown()?.modelApiKey}
+                  >
+                    <Input
+                      type="password"
+                      value={draft.modelApiKey}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.modelApiKey = value;
+                        })
+                      }
+                      placeholder={draft.modelApiKeySaved ? t("customProvider.acp.modelApiKeyKeptPlaceholder") : ""}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={CUSTOM_AGENT_LIMITS.apiKey}
+                      disabled={busy()}
+                    />
+                  </Field>
+                </Show>
+
+                <Show when={props.remote === false || !draft.url.trim()}>
+                  <Field
+                    label={t("customProvider.acp.command")}
+                    description={t(
+                      props.host ? "customProvider.acp.commandHintServer" : "customProvider.acp.commandHint",
+                    )}
+                    error={shown()?.command}
+                    required
+                  >
+                    <Input
+                      class="custom-acp-code"
+                      value={draft.command}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.command = value;
+                        })
+                      }
+                      placeholder={COMMAND_PLACEHOLDER}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={CUSTOM_AGENT_LIMITS.command}
+                      disabled={busy()}
+                    />
+                  </Field>
+
+                  <Field label={t("customProvider.acp.args")} description={t("customProvider.acp.argsHint")}>
+                    <Input
+                      class="custom-acp-code"
+                      value={draft.args}
+                      onValueChange={(value) =>
+                        setDraft((state) => {
+                          state.args = value;
+                        })
+                      }
+                      placeholder={ARGS_PLACEHOLDER}
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxlength={INPUT_LIMITS.path}
+                      disabled={busy()}
+                    />
+                  </Field>
+
+                  <RepeatableRows
+                    label={t("customProvider.acp.env")}
+                    removeLabel={(number) => t("customProvider.acp.env.remove", { number })}
+                    addLabel={t("customProvider.acp.env.add")}
+                    columns={envColumns}
+                    rows={draft.env}
+                    limit={CUSTOM_AGENT_LIMITS.env}
+                    busy={busy()}
+                    rowError={(index) => shown()?.envRows[index]}
+                    onAdd={() =>
                       setDraft((state) => {
-                        state.command = value;
+                        state.env.push({ name: "", value: "" });
                       })
                     }
-                    placeholder={COMMAND_PLACEHOLDER}
-                    autocomplete="off"
-                    spellcheck={false}
-                    maxlength={CUSTOM_AGENT_LIMITS.command}
-                    disabled={busy()}
-                  />
-                </Field>
-
-                <Field label={t("customProvider.acp.args")} description={t("customProvider.acp.argsHint")}>
-                  <Input
-                    class="custom-acp-code"
-                    value={draft.args}
-                    onValueChange={(value) =>
+                    onRemove={(index) =>
                       setDraft((state) => {
-                        state.args = value;
+                        state.env.splice(index, 1);
                       })
                     }
-                    placeholder={ARGS_PLACEHOLDER}
-                    autocomplete="off"
-                    spellcheck={false}
-                    maxlength={INPUT_LIMITS.path}
-                    disabled={busy()}
                   />
-                </Field>
-
-                <RepeatableRows
-                  label={t("customProvider.acp.env")}
-                  removeLabel={(number) => t("customProvider.acp.env.remove", { number })}
-                  addLabel={t("customProvider.acp.env.add")}
-                  columns={envColumns}
-                  rows={draft.env}
-                  limit={CUSTOM_AGENT_LIMITS.env}
-                  busy={busy()}
-                  rowError={(index) => shown()?.envRows[index]}
-                  onAdd={() =>
-                    setDraft((state) => {
-                      state.env.push({ name: "", value: "" });
-                    })
-                  }
-                  onRemove={(index) =>
-                    setDraft((state) => {
-                      state.env.splice(index, 1);
-                    })
-                  }
-                />
+                </Show>
 
                 <Field
                   label={t("customProvider.acp.usagePrompt")}
@@ -355,7 +446,9 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
                           variant="ghost"
                           size="xs"
                           class="custom-provider-discover"
-                          disabled={busy() || !draft.command.trim() || check().status === "checking"}
+                          disabled={
+                            busy() || (!draft.command.trim() && !draft.url.trim()) || check().status === "checking"
+                          }
                           onClick={() => runCheck()(customAcpAgentValue(draft))}
                         >
                           <Plug />
@@ -365,7 +458,9 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
                       <Switch
                         fallback={
                           <Text tone="muted" variant="caption">
-                            {t("customProvider.acp.checkIdle")}
+                            {t(
+                              draft.url.trim() ? "customProvider.acp.checkIdleRemote" : "customProvider.acp.checkIdle",
+                            )}
                           </Text>
                         }
                       >
@@ -373,7 +468,9 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
                           <div class="custom-provider-discovery-status" role="status">
                             <Spinner size="sm" />
                             <Text tone="muted" variant="caption">
-                              {t("customProvider.acp.checking", { command: draft.command.trim() })}
+                              {draft.url.trim()
+                                ? t("customProvider.acp.checkingRemote", { url: draft.url.trim() })
+                                : t("customProvider.acp.checking", { command: draft.command.trim() })}
                             </Text>
                           </div>
                         </Match>
@@ -434,11 +531,21 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
                   </AlertIcon>
                   <AlertContent>
                     <AlertTitle>
-                      {t(props.host ? "customProvider.acp.hostTrustTitle" : "customProvider.acp.trustTitle")}
+                      {t(
+                        draft.url.trim()
+                          ? "customProvider.acp.remoteTrustTitle"
+                          : props.host
+                            ? "customProvider.acp.hostTrustTitle"
+                            : "customProvider.acp.trustTitle",
+                      )}
                     </AlertTitle>
                     <AlertDescription>
                       {t(
-                        props.host ? "customProvider.acp.hostTrustDescription" : "customProvider.acp.trustDescription",
+                        draft.url.trim()
+                          ? "customProvider.acp.remoteTrustDescription"
+                          : props.host
+                            ? "customProvider.acp.hostTrustDescription"
+                            : "customProvider.acp.trustDescription",
                       )}
                     </AlertDescription>
                   </AlertContent>
