@@ -20,24 +20,15 @@
 .usage-rail-panel.ui-popover-menu-surface {
   --usage-rail-muted: color-mix(in srgb, var(--openbot-text-secondary) 42%, var(--openbot-text-muted));
   --usage-rail-mint: color-mix(in srgb, var(--openbot-success) 56%, var(--openbot-file-teal));
-  --usage-rail-frost: color-mix(in srgb, var(--ui-popover-frost-bg) 76%, var(--openbot-bg-frame));
-  z-index: var(--openbot-layer-popover);
-  border: 1px solid var(--openbot-glass-border);
-  background: linear-gradient(155deg, var(--ui-menu-highlight), transparent 58%), var(--usage-rail-frost);
-  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
-  backdrop-filter: var(--ui-popover-frost-filter);
-  box-shadow: none;
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
   font-variant-numeric: tabular-nums;
-  --rail-pad: var(--openbot-space-4);
   display: flex;
   flex-direction: column;
-  width: calc(11 * var(--openbot-space-8));
+  width: calc(9 * var(--openbot-space-8));
   max-height: calc(100vh - var(--openbot-space-8));
   overflow: auto;
-  border-radius: var(--ui-menu-radius);
-  padding: var(--openbot-space-3) var(--rail-pad) 0;
+  padding: var(--openbot-space-2) var(--openbot-space-3) 0;
 }
 
 .usage-rail-panel .usage-rail-heading,
@@ -58,7 +49,7 @@
 }
 
 .usage-rail-panel .usage-rail-heading .ui-button {
-  border-radius: var(--ui-menu-item-radius);
+  border-radius: var(--openbot-radius-sm);
   color: var(--usage-rail-muted);
 }
 
@@ -68,8 +59,9 @@
 }
 
 .usage-rail-panel .usage-rail-provider {
+  gap: var(--openbot-space-1-5);
   color: var(--openbot-text-primary);
-  font-size: var(--openbot-text-lg);
+  font-size: var(--openbot-text-md);
   font-weight: var(--openbot-weight-semibold);
   letter-spacing: -0.015em;
   min-width: 0;
@@ -77,8 +69,8 @@
 
 .usage-rail-panel .usage-rail-provider .account-usage-provider-logo {
   flex: none;
-  width: var(--openbot-icon-lg);
-  height: var(--openbot-icon-lg);
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .usage-rail-panel .usage-rail-name {
@@ -115,8 +107,8 @@
 
 .usage-rail-panel .usage-rail-meters {
   display: grid;
-  gap: calc(var(--openbot-space-4) + var(--openbot-space-1));
-  padding-block: var(--openbot-space-4) var(--openbot-space-6);
+  gap: var(--openbot-space-3);
+  padding-block: var(--openbot-space-2) var(--openbot-space-3);
 }
 
 .usage-rail-panel .usage-rail-figure {
@@ -124,17 +116,18 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--openbot-space-2);
-  margin-bottom: var(--openbot-space-2);
+  gap: var(--openbot-space-1-5);
+  margin-bottom: var(--openbot-space-1-5);
+  font-size: var(--openbot-text-xs);
   font-weight: var(--openbot-weight-medium);
   color: var(--openbot-text-secondary);
 }
 
 .usage-rail-panel .usage-rail-meter strong {
-  font-size: var(--openbot-text-display);
-  line-height: var(--openbot-leading-display);
+  font-size: var(--openbot-text-xl);
+  line-height: var(--openbot-leading-xl);
   font-weight: var(--openbot-weight-semibold);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
   color: var(--openbot-text-primary);
 }
 
@@ -155,7 +148,7 @@
 }
 
 .usage-rail-panel .account-usage-window-bar {
-  height: calc(var(--openbot-space-2) + var(--openbot-space-0-5));
+  height: var(--openbot-space-1);
   background: var(--ui-menu-edge);
   overflow: hidden;
 }
@@ -180,7 +173,7 @@
   color: var(--openbot-danger-text);
 }
 
-.usage-rail-panel[data-view="overview"] {
+.usage-rail-panel.usage-rail-overview {
   width: calc(14 * var(--openbot-space-8));
 }
 
@@ -231,7 +224,7 @@
 }
 
 .usage-rail-panel .usage-rail-entry[data-open="true"] {
-  border-radius: var(--ui-menu-item-radius);
+  border-radius: var(--openbot-radius-sm);
   background: var(--openbot-glass-surface-hover);
   color: var(--openbot-text-primary);
 }
@@ -302,7 +295,7 @@
 
 .usage-rail-panel .account-usage-windows {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, max-content) minmax(var(--openbot-space-8), 1fr) auto auto;
   gap: var(--openbot-space-2);
   padding-block: var(--openbot-space-2) var(--openbot-space-4);
 }
