@@ -35,7 +35,11 @@ jobs:
             echo "state=current" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git merge --no-edit upstream/main > "$RUNNER_TEMP/merge.log" 2>&1; then
+          before=$(git rev-parse HEAD)
+          if git merge --no-commit --no-ff upstream/main > "$RUNNER_TEMP/merge.log" 2>&1; then
+            git checkout "$before" -- .github/workflows
+            git diff --name-only --diff-filter=A "$before" -- .github/workflows | xargs -r git rm -f
+            git commit -m "Merge upstream main"
             git push origin HEAD:main
             echo "state=merged" >> "$GITHUB_OUTPUT"
           else
