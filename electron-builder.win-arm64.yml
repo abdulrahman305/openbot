@@ -4,3 +4,6 @@ win:
     - target: nsis
       arch:
         - arm64
+  extraResources:
+    - from: build/cua-driver/win32/arm64
+      to: cua-driver/win32/arm64

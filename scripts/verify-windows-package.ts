@@ -39,18 +39,21 @@ const voiceRuntimeFiles = [
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");
 const processLauncherHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/process-launcher-host.js");
+const windowsArchitecture = process.arch === "arm64" ? "arm64" : "x64";
 
 await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
   ...["conpty.node", "conpty_console_list.node"].map((name) =>
-    access(resolve(resourcesPath, "app.asar.unpacked/node_modules/@lydell/node-pty-win32-x64", name)),
+    access(
+      resolve(resourcesPath, `app.asar.unpacked/node_modules/@lydell/node-pty-win32-${windowsArchitecture}`, name),
+    ),
   ),
   access(
     resolve(
       resourcesPath,
-      "app.asar.unpacked/node_modules/@indutny/simple-windows-notifications/prebuilds/win32-x64/@indutny+simple-windows-notifications.node",
+      `app.asar.unpacked/node_modules/@indutny/simple-windows-notifications/prebuilds/win32-${windowsArchitecture}/@indutny+simple-windows-notifications.node`,
     ),
   ),
   access(resolve(resourcesPath, "app.asar")),
@@ -94,13 +97,15 @@ await Promise.all([
     ),
   ),
   access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/SHA256SUMS.txt")),
-  access(resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")),
-  access(resolve(resourcesPath, "cua-driver/win32/x64/LICENSE.md")),
+  access(resolve(resourcesPath, `cua-driver/win32/${windowsArchitecture}/cua-driver.exe`)),
+  access(resolve(resourcesPath, `cua-driver/win32/${windowsArchitecture}/LICENSE.md`)),
 ]);
 await Promise.all(["darwin", "linux"].map((name) => assertAbsent(resolve(resourcesPath, "cua-driver", name))));
 await Promise.all(["codex", "claude", "grok"].map((name) => assertAbsent(resolve(resourcesPath, name))));
 await assertAbsent(resolve(resourcesPath, "cloudflared"));
-await assertAbsent(resolve(resourcesPath, "app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-win32-x64"));
+await assertAbsent(
+  resolve(resourcesPath, `app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-win32-${windowsArchitecture}`),
+);
 
 if (
   [
@@ -133,8 +138,8 @@ if (executable.toString("ascii", peOffset, peOffset + 4) !== "PE\0\0") {
   throw new Error("The executable has no PE header.");
 }
 const machine = executable.readUInt16LE(peOffset + 4);
-if (machine !== 0x8664) {
-  throw new Error(`Expected a Windows x64 executable, but its machine type is 0x${machine.toString(16)}.`);
+if (machine !== 0x8664 && machine !== 0xaa64) {
+  throw new Error(`Expected a Windows x64 or ARM64 executable, but its machine type is 0x${machine.toString(16)}.`);
 }
 
 const versionInfo = JSON.parse(
@@ -176,7 +181,10 @@ if (requireSignature) {
     throw new Error("app-update.yml must name exactly one publisher.");
   }
   const publisherName = publisherNames[0];
-  for (const path of [...ownExecutables, resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")]) {
+  for (const path of [
+    ...ownExecutables,
+    resolve(resourcesPath, `cua-driver/win32/${windowsArchitecture}/cua-driver.exe`),
+  ]) {
     verifyAuthenticode(path, "Valid", publisherName);
   }
 } else {
@@ -204,7 +212,7 @@ await verifyLaunch(executablePath);
 
 logger.info(`Verified ${appPath}`);
 logger.info(
-  `OpenBot ${packageJson.version} · Windows x64 · metadata · GPL remote runtime · ASAR integrity · hardened fuses · launch`,
+  `OpenBot ${packageJson.version} · Windows ${windowsArchitecture === "arm64" ? "ARM64" : "x64"} · metadata · GPL remote runtime · ASAR integrity · hardened fuses · launch`,
 );
 
 function expectEqual(actual: unknown, expected: unknown, label: string): void {

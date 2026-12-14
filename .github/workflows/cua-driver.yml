@@ -49,6 +49,9 @@ jobs:
           - target: win32-x64
             platform: win32
             architecture: x64
+          - target: win32-arm64
+            platform: win32
+            architecture: arm64
           - target: linux-x64
             platform: linux
             architecture: x64

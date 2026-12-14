@@ -110,14 +110,14 @@ export const resolveRemoteDesktopRuntime = Effect.fn("RemoteDesktop.resolveRunti
   input: ResolveRuntimeInput,
 ) {
   const platformDirectory = input.platform;
-  const architecture = input.architecture;
-  const architectures = input.platform === "win32" ? ["x64"] : ["arm64", "x64"];
-  if (!architectures.includes(architecture)) return null;
+  const supported = input.platform === "win32" ? ["x64", "arm64"] : ["arm64", "x64"];
+  if (!supported.includes(input.architecture)) return null;
+  const runtimeArchitecture = input.platform === "win32" ? "x64" : input.architecture;
   const root = input.overrideRoot
     ? input.overrideRoot
     : input.isPackaged
-      ? join(input.resourcesPath, "remote-desktop-runtime", platformDirectory, architecture)
-      : join(input.sourceRoot, "build", "remote-desktop-runtime", platformDirectory, architecture);
+      ? join(input.resourcesPath, "remote-desktop-runtime", platformDirectory, runtimeArchitecture)
+      : join(input.sourceRoot, "build", "remote-desktop-runtime", platformDirectory, runtimeArchitecture);
   const suffix = input.platform === "win32" ? ".exe" : "";
   const paths = {
     sunshine:
