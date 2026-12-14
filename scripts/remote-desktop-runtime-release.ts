@@ -119,9 +119,11 @@ export async function sha256File(path: string): Promise<string> {
   return sha256(await readFile(path));
 }
 
+import { systemTar } from "./system-tar";
+
 export function listArchiveEntries(archive: string): string[] {
-  const names = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
-  const details = execFileSync("tar", ["-tvzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
+  const names = execFileSync(systemTar(), ["-tzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
+  const details = execFileSync(systemTar(), ["-tvzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
   if (details.some((line) => !["-", "d"].includes(line.trimStart().charAt(0)))) {
     throw new Error("The runtime archive contains a link or a special file.");
   }

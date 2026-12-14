@@ -11,6 +11,7 @@ import {
   VOICE_SPEECH_DETECTOR,
 } from "../src/main/voice-model-service";
 import { elfSearchPaths, ORIGIN_SEARCH_PATH } from "./elf-search-paths";
+import { systemTar } from "./system-tar";
 
 const logger = createOpenBotLogger("prepare-voice");
 
@@ -65,6 +66,7 @@ const runtimeRoot = join(buildRoot, "runtime");
 const modelRoot = join(buildRoot, "model");
 const runtimeMarker = join(buildRoot, "runtime-package.txt");
 const runtimeOnly = process.argv.includes("--runtime-only");
+const tar = systemTar();
 const target = `${process.platform}-${process.arch}`;
 const runtimePackage = RUNTIME_PACKAGES[target];
 
@@ -74,7 +76,7 @@ if (!runtimePackage) {
   );
 }
 
-requireCommand("tar", ["--version"]);
+requireCommand(tar, ["--version"]);
 await prepareRuntime(runtimePackage);
 await writeSessionConfigs();
 await prepareSpeechDetector();
@@ -103,7 +105,7 @@ async function prepareRuntime(runtime: RuntimePackage): Promise<void> {
     const archivePath = join(workRoot, "package.tgz");
     const extractRoot = join(workRoot, "extract");
     await Promise.all([writeFile(archivePath, archive), mkdir(extractRoot)]);
-    execFileSync("tar", ["-xzf", archivePath, "-C", extractRoot], { stdio: "inherit" });
+    execFileSync(tar, ["-xzf", archivePath, "-C", extractRoot], { stdio: "inherit" });
     await rm(runtimeMarker, { force: true });
     await rm(runtimeRoot, { recursive: true, force: true });
     await mkdir(runtimeRoot, { recursive: true });

@@ -16,6 +16,7 @@ import {
   sha256,
 } from "./remote-desktop-runtime-release";
 import { download, installValidatedTree, isCurrentInstallation } from "./runtime-install";
+import { systemTar } from "./system-tar";
 
 const githubReleaseSchema = z.object({
   tag_name: z.string(),
@@ -84,7 +85,13 @@ export async function installRemoteDesktopRuntime(
     await writeFile(archive, archiveBytes);
     listArchiveEntries(archive);
     await mkdir(extracted, { recursive: true });
-    execFileSync("tar", ["-xzf", archive, "-C", extracted, "--no-same-owner"], { stdio: "inherit" });
+    execFileSync(
+      systemTar(),
+      process.platform === "win32"
+        ? ["-xzf", archive, "-C", extracted]
+        : ["-xzf", archive, "-C", extracted, "--no-same-owner"],
+      { stdio: "inherit" },
+    );
     const extractedRuntime = join(extracted, "remote-desktop-runtime");
     await rejectNonRegularFiles(extractedRuntime);
     await verifyRuntimeTree(extractedRuntime, target, lock);
