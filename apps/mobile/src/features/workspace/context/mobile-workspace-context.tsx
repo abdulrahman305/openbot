@@ -246,6 +246,7 @@ import type { PushNotificationPreview } from "@/features/push-notifications/push
 import { usePushNotifications } from "@/features/push-notifications/use-push-notifications";
 import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications/use-synced-notification-levels";
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
+import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
@@ -342,6 +343,7 @@ import {
 import { NO_PROMPT_SUGGESTIONS, reducePromptSuggestions } from "@/features/workspace/model/prompt-suggestions";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
+import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import {
   hasCapability,
   requireCapability,
@@ -1021,6 +1023,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       largeDownload?: RemoteLargeDownload,
       download?: RemoteDownloadWatch,
     ): Promise<T> => {
+      const simulatedNetwork = routinePerfMarks.request();
+      if (simulatedNetwork) await simulatedNetwork;
       if (serverId) await connectionWaits.whenConnected(serverId);
       const client = serverId ? connections.current.get(serverId)?.client : null;
       if (!client) throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
@@ -1210,8 +1214,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             .join("\n");
           const previous = calendarChannels.current.get(serverId);
           calendarChannels.current.set(serverId, open);
-          if (previous !== undefined && previous !== open)
+          if (previous !== undefined && previous !== open) {
+            forgetRoutineReads(serverId);
             void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(queryScope, serverId) });
+          }
           const pinned = preferencesRef.current[serverId]?.pinnedChannels;
           if (!pinned?.length) return;
           const available = new Set(channels.map((channel) => channel.id));
@@ -1506,18 +1512,18 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     serverSync,
   ]);
 
-  const openExchangeReads = useRef(new Map<string, { again: boolean }>());
-  const refreshOpenExchanges = useCallback(
+  const unsettledRowReads = useRef(new Map<string, { again: boolean }>());
+  const refreshUnsettledRows = useCallback(
     (agentId: string, serverId = activeServerIdRef.current) => {
-      for (const messageId of conversationStore.openExchangesBeforeLatest(agentId)) {
+      for (const messageId of conversationStore.unsettledRowsBeforeLatest(agentId)) {
         const key = `${agentId}\0${messageId}`;
-        const running = openExchangeReads.current.get(key);
+        const running = unsettledRowReads.current.get(key);
         if (running) {
           running.again = true;
           continue;
         }
         const read = { again: true };
-        openExchangeReads.current.set(key, read);
+        unsettledRowReads.current.set(key, read);
         const generation = loadGeneration.current;
         const isCurrent = () =>
           generation === loadGeneration.current && Boolean(serverId) && !removedServers.current.has(serverId ?? "");
@@ -1535,7 +1541,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               if (isCurrent() && page.agentId === agentId) conversationStore.replaceMessage(page, messageId);
             }
           } finally {
-            openExchangeReads.current.delete(key);
+            unsettledRowReads.current.delete(key);
           }
         })().catch(() => undefined);
       }
@@ -1579,11 +1585,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         refresh,
         attach,
       );
-      refreshOpenExchanges(agentId, serverId);
+      refreshUnsettledRows(agentId, serverId);
       if (serverId && generation === loadGeneration.current) persistServer(serverId);
       return page;
     },
-    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize, persistServer],
+    [request, conversationStore, refreshUnsettledRows, syncCollections, latestPageSize, persistServer],
   );
   const loadLatestMessages = useCallback(
     async (agentId: string, serverId?: string) => {
@@ -2369,7 +2375,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         } else void refreshConversationReads(serverId).catch(() => undefined);
         if (conversationStore.get(event.page.agentId)) {
           conversationStore.applyPage(event.page);
-          refreshOpenExchanges(event.page.agentId, serverId);
+          refreshUnsettledRows(event.page.agentId, serverId);
           persistServer(serverId);
         }
       } else if (event.type === "conversation-invalidated") {
@@ -2405,7 +2411,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       applyHostColors,
       loadConversation,
       loadFinishedChat,
-      refreshOpenExchanges,
+      refreshUnsettledRows,
       persistServer,
       replaceServerAgents,
       conversationStore,
