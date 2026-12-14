@@ -52,7 +52,15 @@ const SPEECH_BUFFER_SECONDS = 30;
 interface RecognizerConfig {
   featConfig: { sampleRate: number; featureDim: number };
   modelConfig: {
-    transducer?: { encoder: string; decoder: string; joiner: string };
+    transducer?: {
+      encoder: string;
+      decoder: string;
+      joiner: string;
+      qnnBackendLib?: string;
+      qnnContextBinary?: string;
+      qnnSystemLib?: string;
+      qnnHtpPerfMode?: number;
+    };
     whisper?: {
       encoder: string;
       decoder: string;
@@ -118,6 +126,7 @@ interface LoadedAddon {
 
 interface LoadedRecognizer {
   key: string;
+  addonPath: string;
   addon: SherpaOnnxAddon;
   recognizer: unknown;
   engine: VoiceTranscriptionEngine;
@@ -219,15 +228,24 @@ function hasSpeech(addonPath: string, speechDetector: string, samples: Float32Ar
   }
 }
 
-function providerFor(addonPath: string, sessionConfig: string): string {
-  if (sessionConfig === "") return "cpu";
+function qnnAvailable(addonPath: string, modelDirectory: string, engine: VoiceTranscriptionEngine): boolean {
+  if (process.platform !== "win32" || process.arch !== "arm64" || engine !== "nemo-transducer") return false;
+  const runtime = dirname(addonPath);
+  return (
+    ["encoder.bin", "decoder.bin", "joiner.bin"].every((name) => existsSync(join(modelDirectory, name))) &&
+    ["QnnHtp.dll", "QnnSystem.dll"].every((name) => existsSync(join(runtime, name)))
+  );
+}
+
+function providerFor(addonPath: string, sessionConfig: string, useQnn: boolean): string {
   const directory = dirname(addonPath);
-  if (!existsSync(join(directory, sessionConfig))) return "cpu";
   try {
     process.chdir(directory);
   } catch {
     return "cpu";
   }
+  if (useQnn) return "qnn";
+  if (sessionConfig === "" || !existsSync(join(directory, sessionConfig))) return "cpu";
   return `cpu:${sessionConfig}`;
 }
 
@@ -236,6 +254,7 @@ function recognizerConfig(
   modelDirectory: string,
   language: string,
   session: { numThreads: number; provider: string },
+  addonPath: string,
 ): RecognizerConfig {
   const file = (name: string) => join(modelDirectory, name);
   const common = { numThreads: session.numThreads, provider: session.provider, debug: 0 };
@@ -312,14 +331,25 @@ function recognizerConfig(
       },
     };
   }
+  const transducer: NonNullable<RecognizerConfig["modelConfig"]["transducer"]> = {
+    encoder: file("encoder.int8.onnx"),
+    decoder: file("decoder.int8.onnx"),
+    joiner: file("joiner.int8.onnx"),
+  };
+  if (session.provider === "qnn") {
+    const runtime = dirname(addonPath);
+    transducer.encoder = "";
+    transducer.decoder = "";
+    transducer.joiner = "";
+    transducer.qnnBackendLib = join(runtime, "QnnHtp.dll");
+    transducer.qnnContextBinary = [file("encoder.bin"), file("decoder.bin"), file("joiner.bin")].join(",");
+    transducer.qnnSystemLib = join(runtime, "QnnSystem.dll");
+    transducer.qnnHtpPerfMode = 0;
+  }
   return {
     featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
     modelConfig: {
-      transducer: {
-        encoder: file("encoder.int8.onnx"),
-        decoder: file("decoder.int8.onnx"),
-        joiner: file("joiner.int8.onnx"),
-      },
+      transducer,
       tokens: file("tokens.txt"),
       ...common,
       modelType: "nemo_transducer",
@@ -341,23 +371,41 @@ function recognizerKey(request: VoiceTranscriptionRequest): string {
 
 async function createRecognizer(request: VoiceTranscriptionRequest): Promise<LoadedRecognizer> {
   const addon = loadAddon(request.addonPath).recognizer;
-  const session = { numThreads: request.numThreads, provider: providerFor(request.addonPath, request.sessionConfig) };
-  try {
-    const recognizer = await addon.createOfflineRecognizerAsync(
-      recognizerConfig(request.engine, request.modelDirectory, request.language, session),
+  const useQnn = qnnAvailable(request.addonPath, request.modelDirectory, request.engine);
+  let provider = providerFor(request.addonPath, request.sessionConfig, useQnn);
+  const recognizeWith = (selected: string) =>
+    addon.createOfflineRecognizerAsync(
+      recognizerConfig(
+        request.engine,
+        request.modelDirectory,
+        request.language,
+        { numThreads: request.numThreads, provider: selected },
+        request.addonPath,
+      ),
     );
-    return {
-      key: recognizerKey(request),
-      addon,
-      recognizer,
-      engine: request.engine,
-      modelDirectory: request.modelDirectory,
-      language: request.language,
-      ...session,
-    };
+  let recognizer: unknown;
+  try {
+    recognizer = await recognizeWith(provider);
   } catch {
-    throw new HostFailure("model-load-failed");
+    if (!provider.startsWith("qnn")) throw new HostFailure("model-load-failed");
+    provider = providerFor(request.addonPath, request.sessionConfig, false);
+    try {
+      recognizer = await recognizeWith(provider);
+    } catch {
+      throw new HostFailure("model-load-failed");
+    }
   }
+  return {
+    key: recognizerKey(request),
+    addonPath: request.addonPath,
+    addon,
+    recognizer,
+    engine: request.engine,
+    modelDirectory: request.modelDirectory,
+    language: request.language,
+    numThreads: request.numThreads,
+    provider,
+  };
 }
 
 function recognizerFor(request: VoiceTranscriptionRequest): Promise<LoadedRecognizer> {
@@ -380,7 +428,7 @@ function useLanguage(loaded: LoadedRecognizer, language: string): void {
   try {
     loaded.addon.offlineRecognizerSetConfig(
       loaded.recognizer,
-      recognizerConfig(loaded.engine, loaded.modelDirectory, language, loaded),
+      recognizerConfig(loaded.engine, loaded.modelDirectory, language, loaded, loaded.addonPath),
     );
   } catch {
     throw new HostFailure("model-load-failed");

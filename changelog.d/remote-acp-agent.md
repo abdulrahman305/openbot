@@ -7,5 +7,5 @@
 - A custom agent on another server can use any model: enter the model URL and its API key in the
   same form. Leave both empty to keep the model that the agent already uses.
 - Windows on ARM64: OpenBot now has a native installer for Snapdragon X Elite and other ARM64
-  computers. The built-in agent programs have no ARM64 build yet, so this installer cannot start
-  them.
+  computers. Parakeet voice transcription uses the Qualcomm NPU; other local voice models and the
+  built-in agent programs run on the CPU or under Windows ARM64 emulation.

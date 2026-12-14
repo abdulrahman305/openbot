@@ -147,6 +147,37 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 
+const PARAKEET_QNN_MODEL_BASE_URL = "https://github.com/qenex-agents/openbot/releases/download/voice-qnn-arm64-1";
+
+const PARAKEET_QNN_MODEL_FILES: readonly VoiceModelFile[] = [
+  {
+    name: "encoder.bin",
+    url: `${PARAKEET_QNN_MODEL_BASE_URL}/encoder.bin`,
+    bytes: 610_181_120,
+    sha256: "c2fe852bc7c0d104b1353ae9c2eb0e4c301b6be5584575eb7bd91a2d6d923749",
+  },
+  {
+    name: "decoder.bin",
+    url: `${PARAKEET_QNN_MODEL_BASE_URL}/decoder.bin`,
+    bytes: 23_715_840,
+    sha256: "6ec220e6a637b1204b70d5c14b077b3f7c0afaf0e4a08cc38ef0cfac2dbe315c",
+  },
+  {
+    name: "joiner.bin",
+    url: `${PARAKEET_QNN_MODEL_BASE_URL}/joiner.bin`,
+    bytes: 6_537_216,
+    sha256: "68caffccf53ecae955764dbd2da69b70c0aa24baed0ed7d08aa52ee150e70442",
+  },
+];
+
+function modelFilesFor(modelId: DownloadedModelId): readonly VoiceModelFile[] {
+  const files = VOICE_MODEL_FILES[modelId];
+  if (modelId === "parakeet-tdt-0.6b-v3" && process.platform === "win32" && process.arch === "arm64") {
+    return [...files, ...PARAKEET_QNN_MODEL_FILES];
+  }
+  return files;
+}
+
 const RETIRED_MODEL_FILES: Partial<Record<DownloadedModelId, readonly string[]>> = {
   "whisper-turbo": ["turbo-decoder.int8.onnx"],
 };
@@ -188,7 +219,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
     super();
     this.modelId = options.modelId;
     this.#directory = options.directory;
-    this.#files = options.files ?? VOICE_MODEL_FILES[this.modelId];
+    this.#files = options.files ?? modelFilesFor(this.modelId);
     this.#totalBytes = this.#files.reduce((total, file) => total + file.bytes, 0);
     this.#fetch = options.fetch ?? fetch;
   }

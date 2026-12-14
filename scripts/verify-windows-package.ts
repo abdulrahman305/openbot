@@ -35,6 +35,9 @@ const voiceRuntimeFiles = [
   "onnxruntime_providers_shared.dll",
   "no-arena.cfg",
   "silero_vad_v5.onnx",
+  ...(process.arch === "arm64"
+    ? ["QnnHtp.dll", "QnnSystem.dll", "QnnHtpV73Stub.dll", "QnnHtpPrepare.dll", "QnnCpu.dll"]
+    : []),
 ];
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");

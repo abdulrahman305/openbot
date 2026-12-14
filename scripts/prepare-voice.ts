@@ -25,6 +25,7 @@ const SPEECH_DETECTOR_FILE = {
 interface RuntimePackage {
   name: string;
   integrity: string;
+  url?: string;
   files: readonly string[];
 }
 
@@ -45,9 +46,24 @@ const RUNTIME_PACKAGES: Readonly<Record<string, RuntimePackage>> = {
     files: [VOICE_RUNTIME_ADDON, "sherpa-onnx-c-api.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll"],
   },
   "win32-arm64": {
-    name: "sherpa-onnx-win-arm64",
-    integrity: "sha512-oRBCmaF705o+LD9gMexG2yUcQRT619xD+HGKpuTTYyxM3BB/4GtNkt5rXrKT9Z9ZzFt8guKeAw29Xob3K6LMlg==",
-    files: [VOICE_RUNTIME_ADDON, "sherpa-onnx-c-api.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll"],
+    name: "openbot-voice-win-arm64-qnn",
+    integrity: "sha512-cLyBTHnl6AkfZ/yyDSZKfVAUv7BcI5FIVFRmKpd7Po1t3rwBivHoOHJxPE5v+/HvIykpnF6+3n2lAxScl2FvLg==",
+    url: "https://github.com/qenex-agents/openbot/releases/download/voice-qnn-arm64-1/openbot-voice-win-arm64-qnn.tgz",
+    files: [
+      VOICE_RUNTIME_ADDON,
+      "sherpa-onnx-c-api.dll",
+      "onnxruntime.dll",
+      "onnxruntime_providers_shared.dll",
+      "QnnHtp.dll",
+      "QnnSystem.dll",
+      "QnnHtpV73Stub.dll",
+      "QnnHtpV81Stub.dll",
+      "QnnHtpPrepare.dll",
+      "QnnCpu.dll",
+      "QnnGpu.dll",
+      "QnnIr.dll",
+      "QnnModelDlc.dll",
+    ],
   },
   "linux-x64": {
     name: "sherpa-onnx-linux-x64",
@@ -95,7 +111,8 @@ async function prepareRuntime(runtime: RuntimePackage): Promise<void> {
   await mkdir(buildRoot, { recursive: true });
   const workRoot = await mkdtemp(join(buildRoot, "runtime-download-"));
   try {
-    const url = `https://registry.npmjs.org/${runtime.name}/-/${runtime.name}-${SHERPA_ONNX_VERSION}.tgz`;
+    const url =
+      runtime.url ?? `https://registry.npmjs.org/${runtime.name}/-/${runtime.name}-${SHERPA_ONNX_VERSION}.tgz`;
     logger.info(`Downloading ${runtime.name}@${SHERPA_ONNX_VERSION}…`);
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Unable to download ${runtime.name} (${response.status}).`);
