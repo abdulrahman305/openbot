@@ -4,6 +4,3 @@ win:
     - target: nsis
       arch:
         - arm64
-  extraResources:
-    - from: .openbot-build/voice/runtime
-      to: voice/runtime
