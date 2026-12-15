@@ -61,7 +61,7 @@ export interface AcpConnectionOptions {
   launchProcess?: ProcessLaunch | undefined;
   label(): string;
   redact(text: string): string;
-  peek?: ((message: unknown) => void) | undefined;
+  consume?: ((message: unknown) => boolean) | undefined;
   diagnostic(message: string, origin: DiagnosticOrigin): void;
   exit(error: Error): void;
   client(): Client;
@@ -171,15 +171,14 @@ export class AcpConnection implements AcpTransport {
       Readable.toWeb(stdout) as unknown as ReadableStream<Uint8Array>,
       { maxMessageBytes: PROVIDER_LINE_LIMIT_BYTES },
     );
-    const peek = this.options.peek;
-    const stream = peek
+    const consume = this.options.consume;
+    const stream = consume
       ? {
           writable: lines.writable,
           readable: lines.readable.pipeThrough(
             new TransformStream({
               transform(message, controller) {
-                peek(message);
-                controller.enqueue(message);
+                if (!consume(message)) controller.enqueue(message);
               },
             }),
           ),

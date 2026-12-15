@@ -56,6 +56,7 @@ import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-s
 import type { AgentTemplateService } from "../agent-template-service";
 import type { AgentTerminals } from "../agent-terminals";
 import type { PreviewFile } from "../attachment-previews";
+import type { BackgroundCompactionControl } from "../background-compaction-preference-store";
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
@@ -581,6 +582,7 @@ export interface TeamApiAdmin {
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
+  backgroundCompaction?: BackgroundCompactionControl;
   promptSuggestions?: PromptSuggestionsControl;
   voiceAudio?: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits?: MediaApprovalCreditsControl;

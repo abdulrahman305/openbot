@@ -15,7 +15,7 @@ export interface RemoteAcpConnectionOptions {
   apiKey: string | null;
   label(): string;
   redact(text: string): string;
-  peek?: ((message: unknown) => void) | undefined;
+  consume?: ((message: unknown) => boolean) | undefined;
   exit(error: Error): void;
   client(): Client;
 }
@@ -129,15 +129,14 @@ export class RemoteAcpConnection implements AcpTransport {
     }
     this.#socket = socket;
 
-    const peek = this.options.peek;
-    const transport = peek
+    const consume = this.options.consume;
+    const transport = consume
       ? {
           writable: stream.writable,
           readable: stream.readable.pipeThrough(
             new TransformStream({
               transform(message, controller) {
-                peek(message);
-                controller.enqueue(message);
+                if (!consume(message)) controller.enqueue(message);
               },
             }),
           ),

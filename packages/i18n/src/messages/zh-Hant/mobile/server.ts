@@ -142,6 +142,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "該伺服器 {amount}",
   "mobile.server.drawer.credits.label": "點數：你的 {personal}，{name} 上的 {server}",
   "mobile.server.drawer.credits.labelPersonal": "點數：你的 {personal}",
+  "mobile.server.drawer.credits.labelServer": "點數：{name} 上的 {server}",
   "mobile.server.drawer.credits.hint": "開啟你的點數和你的伺服器的點數",
   "mobile.server.drawer.close": "收起伺服器抽屜",
   "mobile.server.invite.noExpiry": "{role} · 永不過期",
@@ -1289,9 +1290,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
+  "mobile.server.providers.backgroundCompaction": "背景壓縮",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude 和 Pi 助手會在工作時準備壓縮，這樣長對話無需等待壓縮。每次準備的壓縮都會多一次模型呼叫。",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "無法載入該伺服器的背景壓縮設定。",
   "mobile.server.providers.promptSuggestions": "建議下一條訊息",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
+    "助手回覆後，輸入框可能會顯示建議的下一條訊息。每條建議會多使用一次簡短的模型請求。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "mobile.server.providers.compactWindow": "壓縮聊天的大小",
   "mobile.server.providers.compactWindowHint":
@@ -1894,7 +1899,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "上限",
   "mobile.server.googleApps.creditsUnit": "點數",
   "mobile.server.googleApps.limitOn": "伺服器一個月內用掉 {limit} 後，Google 應用呼叫會停止，直到 {date}。",
-  "mobile.server.googleApps.limitOff": "無上限。Google 應用呼叫會使用伺服器點數，直到點數用完。",
+  "mobile.server.googleApps.limitOff": "無上限。Google 應用呼叫會在點數用完時停止。",
   "mobile.server.googleApps.limitInvalid": "請輸入 0 到 {max} 之間的整數。",
   "mobile.server.googleApps.appsSection": "按應用",
   "mobile.server.googleApps.app.gmail": "Gmail",
