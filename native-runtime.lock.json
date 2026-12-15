@@ -295,11 +295,11 @@
         }
       },
       "win32-arm64": {
-        "asset": "cua-driver-rs-0.69.1-windows-arm64-binary.zip",
-        "assetSha256": "d0fd629404945199c58d4bb4c8f54a35222595184135749332761d00918692cf",
-        "downloadBytes": 30598552,
+        "asset": "cua-driver-rs-0.73.7-windows-arm64-binary.zip",
+        "assetSha256": "61699be20963de8b535d60717da7c5205e416656da2d4e112dd13ccf46590190",
+        "downloadBytes": 30931930,
         "files": {
-          "cua-driver.exe": "52f65d40403e4353157a504db7b1445477e96ac93386e1d2967401743632df08"
+          "cua-driver.exe": "a5347f729c59f60bce890511d5f0a8bda6864a66c130a554d1d4e75b742640d8"
         }
       }
     }
