@@ -13,3 +13,4 @@
   the `QENEX_EVE_URL` environment variable.
 - Add a QENEX IDE button to the terminal pane. It starts `qenex-ide` in the agent
   workspace.
+- Custom ACP agents can now read and write workspace files and run commands through OpenBot.

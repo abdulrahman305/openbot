@@ -1,21 +1,30 @@
+import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { readFile, rm, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import {
   CLIENT_METHODS,
   type ClientSideConnection,
   type ContentBlock,
   type CreateElicitationRequest,
   type CreateElicitationResponse,
+  type CreateTerminalRequest,
+  type CreateTerminalResponse,
   type ElicitationContentValue,
   type InitializeResponse,
+  type KillTerminalRequest,
+  type KillTerminalResponse,
   type LoadSessionRequest,
   type LoadSessionResponse,
   type McpServer,
   type PermissionOption,
   PROTOCOL_METHODS,
   type PromptResponse,
+  type ReadTextFileRequest,
+  type ReadTextFileResponse,
+  type ReleaseTerminalRequest,
+  type ReleaseTerminalResponse,
   RequestError,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
@@ -25,7 +34,14 @@ import {
   type SessionConfigOption,
   type SessionNotification,
   type SessionUpdate,
+  type TerminalExitStatus,
+  type TerminalOutputRequest,
+  type TerminalOutputResponse,
   type ToolCallLocation,
+  type WaitForTerminalExitRequest,
+  type WaitForTerminalExitResponse,
+  type WriteTextFileRequest,
+  type WriteTextFileResponse,
 } from "@agentclientprotocol/sdk";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
@@ -541,11 +557,26 @@ interface HistoryReplay {
 }
 
 export const OPENBOT_ACP_CLIENT_CAPABILITIES = {
-  fs: { readTextFile: false, writeTextFile: false },
-  terminal: false,
+  fs: { readTextFile: true, writeTextFile: true },
+  terminal: true,
   elicitation: { form: {} },
   session: { configOptions: { boolean: {} } },
 } as const;
+
+const ACP_CLIENT_TERMINAL_LIMIT = 32;
+const ACP_CLIENT_TERMINAL_OUTPUT_BYTES = 1024 * 1024;
+const ACP_CLIENT_TERMINAL_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+
+interface AcpClientTerminal {
+  sessionId: string;
+  child: ChildProcess;
+  limit: number;
+  output: string;
+  bytes: number;
+  truncated: boolean;
+  exitStatus: TerminalExitStatus | null;
+  finished: Promise<TerminalExitStatus>;
+}
 
 export const OPENBOT_ACP_CLIENT_INFO = { name: "openbot", title: "OpenBot", version: "0.1.0" } as const;
 
@@ -761,6 +792,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #subagents = newSubagentState();
   readonly #subagentThreads = new Map<string, string>();
   readonly #openCodeLaunches: OpenCodeLaunches = new Map();
+  readonly #clientTerminals = new Map<string, AcpClientTerminal>();
+  #clientTerminalSequence = 0;
   readonly #selfWakes = new WeakMap<AcpThread, { left: number; until: number; commands: string }>();
 
   constructor(
@@ -772,6 +805,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#flavor = options.flavor;
     this.#cli = cli;
     this.#transport = this.#newTransport((error) => {
+      this.#releaseClientTerminals();
       this.#stopSubagents();
       this.emit("exit", error);
     });
@@ -810,6 +844,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ),
         ),
       sessionUpdate: (params) => this.#sessionUpdate(params),
+      readTextFile: (params) => this.#readTextFile(params),
+      writeTextFile: (params) => this.#writeTextFile(params),
+      createTerminal: (params) => this.#createTerminal(params),
+      terminalOutput: (params) => this.#terminalOutput(params),
+      waitForTerminalExit: (params) => this.#waitForTerminalExit(params),
+      killTerminal: (params) => this.#killTerminal(params),
+      releaseTerminal: (params) => this.#releaseTerminal(params),
       createElicitation: (params) => runCauseEffect(this.#createElicitation(params)),
       extMethod: (method, params) =>
         runCauseEffect(
@@ -1052,6 +1093,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           );
           yield* Effect.forEach(threads, (thread) => thread.relays, { concurrency: "unbounded", discard: true });
           this.#startingThreads.clear();
+          this.#releaseClientTerminals();
           this.#stopSubagents();
           this.#serverRequests.rejectAll("ACP session stopped.");
           this.#cancelledPermissionCalls.clear();
@@ -1223,6 +1265,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this: AcpAgentClient,
     sessionId: string,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
+    this.#releaseClientTerminals(sessionId);
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
     stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
@@ -1249,6 +1292,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   });
 
   #forgetMissingSession(sessionId: string): void {
+    this.#releaseClientTerminals(sessionId);
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
     stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
@@ -1269,6 +1313,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this: AcpAgentClient,
     thread: AcpThread,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
+    this.#releaseClientTerminals(thread.id);
     this.#markSessionClosed(thread.id);
     this.#noteIdleStop(thread);
     this.#stopThreadSubagents(thread.id);
@@ -1802,6 +1847,170 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         ),
     });
   }
+
+  #sessionThread(sessionId: string): AcpThread {
+    const thread = this.#threads.get(sessionId);
+    if (!thread) throw new Error("Unknown ACP session.");
+    return thread;
+  }
+
+  readonly #readTextFile = async (params: ReadTextFileRequest): Promise<ReadTextFileResponse> => {
+    const thread = this.#sessionThread(params.sessionId);
+    if (typeof params.path !== "string" || params.path === "") throw new Error("fs/read_text_file needs a path.");
+    const content = await readFile(resolve(thread.cwd, params.path), "utf8");
+    if (params.line === undefined || params.line === null) {
+      if (params.limit === undefined || params.limit === null) return { content };
+      return {
+        content: content
+          .split("\n")
+          .slice(0, Math.max(0, Math.floor(params.limit)))
+          .join("\n"),
+      };
+    }
+    const lines = content.split("\n");
+    const start = Math.max(0, Math.floor(params.line) - 1);
+    const count =
+      params.limit === undefined || params.limit === null
+        ? lines.length - start
+        : Math.max(0, Math.floor(params.limit));
+    return { content: lines.slice(start, start + count).join("\n") };
+  };
+
+  readonly #writeTextFile = async (params: WriteTextFileRequest): Promise<WriteTextFileResponse> => {
+    const thread = this.#sessionThread(params.sessionId);
+    if (typeof params.path !== "string" || params.path === "") throw new Error("fs/write_text_file needs a path.");
+    if (typeof params.content !== "string") throw new Error("fs/write_text_file needs content.");
+    const path = resolve(thread.cwd, params.path);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, params.content, "utf8");
+    return {};
+  };
+
+  #appendTerminalOutput(terminal: AcpClientTerminal, text: string): void {
+    if (text === "") return;
+    terminal.output += text;
+    terminal.bytes += Buffer.byteLength(text);
+    if (terminal.bytes <= terminal.limit) return;
+    terminal.truncated = true;
+    const excess = terminal.bytes - terminal.limit;
+    let cut = 0;
+    let dropped = 0;
+    while (cut < terminal.output.length && dropped < excess) {
+      const code = terminal.output.codePointAt(cut);
+      if (code === undefined) break;
+      const size = code > 0xffff ? 2 : 1;
+      dropped += Buffer.byteLength(terminal.output.slice(cut, cut + size));
+      cut += size;
+    }
+    terminal.output = terminal.output.slice(cut);
+    terminal.bytes -= dropped;
+  }
+
+  #clientTerminal(params: { sessionId: string; terminalId: string }): AcpClientTerminal {
+    this.#sessionThread(params.sessionId);
+    const terminal = this.#clientTerminals.get(params.terminalId);
+    if (!terminal || terminal.sessionId !== params.sessionId) throw new Error("Unknown terminal.");
+    return terminal;
+  }
+
+  #releaseClientTerminals(sessionId?: string): void {
+    for (const [id, terminal] of this.#clientTerminals) {
+      if (sessionId !== undefined && terminal.sessionId !== sessionId) continue;
+      if (terminal.exitStatus === null) terminal.child.kill();
+      this.#clientTerminals.delete(id);
+    }
+  }
+
+  readonly #createTerminal = async (params: CreateTerminalRequest): Promise<CreateTerminalResponse> => {
+    const thread = this.#sessionThread(params.sessionId);
+    if (typeof params.command !== "string" || params.command === "")
+      throw new Error("terminal/create needs a command.");
+    if (this.#clientTerminals.size >= ACP_CLIENT_TERMINAL_LIMIT)
+      throw new Error("The agent already has the maximum number of terminals.");
+    const args = Array.isArray(params.args) ? params.args.filter((arg): arg is string => typeof arg === "string") : [];
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const variable of params.env ?? []) {
+      if (variable && typeof variable.name === "string" && typeof variable.value === "string")
+        env[variable.name] = variable.value;
+    }
+    const cwd = params.cwd ? resolve(thread.cwd, params.cwd) : resolve(thread.cwd);
+    const requested = params.outputByteLimit;
+    const limit =
+      typeof requested === "number" && Number.isFinite(requested) && requested >= 0
+        ? Math.min(Math.floor(requested), ACP_CLIENT_TERMINAL_MAX_OUTPUT_BYTES)
+        : ACP_CLIENT_TERMINAL_OUTPUT_BYTES;
+    const child = spawn(params.command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const decoder = new TextDecoder();
+    const finished = new Promise<TerminalExitStatus>((resolveExit) => {
+      let settled = false;
+      const settle = (status: TerminalExitStatus) => {
+        if (settled) return;
+        settled = true;
+        resolveExit(status);
+      };
+      child.once("close", (exitCode, signal) => settle({ exitCode, signal }));
+      child.once("error", () => settle({ exitCode: null, signal: null }));
+    });
+    const terminal: AcpClientTerminal = {
+      sessionId: params.sessionId,
+      child,
+      limit,
+      output: "",
+      bytes: 0,
+      truncated: false,
+      exitStatus: null,
+      finished,
+    };
+    const append = (chunk: Uint8Array) => this.#appendTerminalOutput(terminal, decoder.decode(chunk, { stream: true }));
+    child.stdout?.on("data", append);
+    child.stderr?.on("data", append);
+    await new Promise<void>((started, failed) => {
+      const onSpawn = () => {
+        child.off("error", onError);
+        started();
+      };
+      const onError = (error: Error) => {
+        child.off("spawn", onSpawn);
+        failed(error);
+      };
+      child.once("spawn", onSpawn);
+      child.once("error", onError);
+    });
+    void finished.then((status) => {
+      this.#appendTerminalOutput(terminal, decoder.decode());
+      terminal.exitStatus = status;
+    });
+    const terminalId = `terminal-${++this.#clientTerminalSequence}`;
+    this.#clientTerminals.set(terminalId, terminal);
+    return { terminalId };
+  };
+
+  readonly #terminalOutput = async (params: TerminalOutputRequest): Promise<TerminalOutputResponse> => {
+    const terminal = this.#clientTerminal(params);
+    const response: TerminalOutputResponse = { output: terminal.output, truncated: terminal.truncated };
+    if (terminal.exitStatus !== null) response.exitStatus = terminal.exitStatus;
+    return response;
+  };
+
+  readonly #waitForTerminalExit = async (params: WaitForTerminalExitRequest): Promise<WaitForTerminalExitResponse> => {
+    const terminal = this.#clientTerminal(params);
+    const status = terminal.exitStatus ?? (await terminal.finished);
+    terminal.exitStatus ??= status;
+    return { exitCode: status.exitCode ?? null, signal: status.signal ?? null };
+  };
+
+  readonly #killTerminal = async (params: KillTerminalRequest): Promise<KillTerminalResponse> => {
+    const terminal = this.#clientTerminal(params);
+    if (terminal.exitStatus === null) terminal.child.kill();
+    return {};
+  };
+
+  readonly #releaseTerminal = async (params: ReleaseTerminalRequest): Promise<ReleaseTerminalResponse> => {
+    const terminal = this.#clientTerminal(params);
+    if (terminal.exitStatus === null) terminal.child.kill();
+    this.#clientTerminals.delete(params.terminalId);
+    return {};
+  };
 
   #initializeConnection(
     connection: ClientSideConnection,
