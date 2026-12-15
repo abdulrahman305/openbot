@@ -54,6 +54,7 @@ import type { AgentInstructionsFiles } from "../agent-instructions-files";
 import type { AgentMarketplaceService } from "../agent-marketplace-service";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { AgentTemplateService } from "../agent-template-service";
+import type { AgentTerminals } from "../agent-terminals";
 import type { PreviewFile } from "../attachment-previews";
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
@@ -646,6 +647,9 @@ export type TeamApiSidebarLayout = Pick<
   on: (event: "changed", listener: (layout: SidebarLayoutSnapshot) => void) => void;
   off: (event: "changed", listener: (layout: SidebarLayoutSnapshot) => void) => void;
 };
+export type TeamApiTerminal = Pick<AgentTerminals, "write" | "resize" | "read"> & {
+  open: OmitThisParameter<AgentTerminals["open"]>;
+};
 export type TeamApiBrowser = Pick<
   BrowserHost,
   | "listTabs"
@@ -797,6 +801,7 @@ export interface TeamApiOptions {
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;
+  terminal?: TeamApiTerminal;
   liveVoice?: TeamApiLiveVoice;
   geminiLive?: TeamApiGeminiLiveVoice;
   voiceTranscription?: TeamApiVoiceTranscription;

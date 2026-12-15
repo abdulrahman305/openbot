@@ -1659,6 +1659,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         for (const listener of terminalOutputListeners) listener(output);
       },
       resize: async () => undefined,
+      release: async () => undefined,
       onOutput: (listener) => {
         terminalOutputListeners.add(listener);
         return () => terminalOutputListeners.delete(listener);

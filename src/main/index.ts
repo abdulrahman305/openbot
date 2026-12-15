@@ -1027,6 +1027,9 @@ function registerIpcHandlers({
     }),
     ...terminalIpcHandlers({
       terminals: agentTerminals,
+      remoteServers,
+      sendOutput: (output) => sendToRenderer(windows.getMainWindow(), IPC_ENDPOINTS.terminal.output, output),
+      sendExit: (exit) => sendToRenderer(windows.getMainWindow(), IPC_ENDPOINTS.terminal.exit, exit),
       mainRendererId: () => {
         const window = windowHolder.current;
         return window && !window.isDestroyed() ? window.webContents.id : null;

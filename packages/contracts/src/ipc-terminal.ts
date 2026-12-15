@@ -4,8 +4,8 @@ import { isBoolean, isDynamicRecord } from "./runtime-values";
 export const TERMINAL_SCROLLBACK_LIMIT = 512 * 1024;
 export const TERMINAL_INPUT_LIMIT = 64 * 1024;
 export const TERMINAL_OUTPUT_LIMIT = 256 * 1024;
-const COLUMNS_LIMIT = 1_000;
-const ROWS_LIMIT = 500;
+export const TERMINAL_COLUMNS_LIMIT = 1_000;
+export const TERMINAL_ROWS_LIMIT = 500;
 const PATH_LIMIT = 4_096;
 
 export interface TerminalSize {
@@ -26,6 +26,10 @@ export interface TerminalResizeInput extends TerminalSize {
   agentId: string;
 }
 
+export interface TerminalReleaseInput {
+  agentId: string;
+}
+
 export interface TerminalSnapshot {
   agentId: string;
   cwd: string;
@@ -38,6 +42,7 @@ export interface TerminalOutput {
   agentId: string;
   data: string;
   seq: number;
+  reset?: boolean;
 }
 
 export interface TerminalExit {
@@ -46,7 +51,7 @@ export interface TerminalExit {
 }
 
 function isSize(value: { cols?: unknown; rows?: unknown }): boolean {
-  return integerInRange(value.cols, 2, COLUMNS_LIMIT) && integerInRange(value.rows, 1, ROWS_LIMIT);
+  return integerInRange(value.cols, 2, TERMINAL_COLUMNS_LIMIT) && integerInRange(value.rows, 1, TERMINAL_ROWS_LIMIT);
 }
 
 export function isTerminalOpenInput(value: unknown): value is TerminalOpenInput {
@@ -59,6 +64,10 @@ export function isTerminalResizeInput(value: unknown): value is TerminalResizeIn
 
 export function isTerminalWriteInput(value: unknown): value is TerminalWriteInput {
   return isDynamicRecord(value) && isIdentifier(value.agentId) && isBoundedString(value.data, TERMINAL_INPUT_LIMIT);
+}
+
+export function isTerminalReleaseInput(value: unknown): value is TerminalReleaseInput {
+  return isDynamicRecord(value) && isIdentifier(value.agentId);
 }
 
 function isSeq(value: unknown): value is number {
@@ -80,8 +89,9 @@ export function isTerminalOutput(value: unknown): value is TerminalOutput {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.agentId) &&
-    isBoundedString(value.data, TERMINAL_OUTPUT_LIMIT) &&
-    isSeq(value.seq)
+    isBoundedString(value.data, value.reset === true ? TERMINAL_SCROLLBACK_LIMIT : TERMINAL_OUTPUT_LIMIT) &&
+    isSeq(value.seq) &&
+    (value.reset === undefined || isBoolean(value.reset))
   );
 }
 

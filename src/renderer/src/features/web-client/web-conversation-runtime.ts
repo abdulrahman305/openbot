@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { NearWalletDesktopApi } from "@openbot/contracts/ipc";
+import type { NearWalletDesktopApi, OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import {
   type AgentEvent,
   type AskSideQuestionInput,
@@ -46,6 +46,7 @@ import {
 } from "@openbot/contracts/team-protocol/side-question-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { TERMINAL_CAPABILITY } from "@openbot/contracts/team-protocol/terminal-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
@@ -96,6 +97,7 @@ import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
+import { webTerminalPort } from "./web-terminal";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
@@ -383,7 +385,13 @@ export function createWebConversationRuntime(
   const agentMemoryLimit = adminRequest ? webAgentMemoryLimit(adminRequest) : undefined;
   const administers = (capability: string) => canAdminister?.(capability) === true;
   let nearWallet: NearWalletDesktopApi | undefined;
+  let terminal: OpenBotDesktopApi["terminal"] | undefined;
   return {
+    get terminal() {
+      if (!adminRequest || hasCapability?.(TERMINAL_CAPABILITY) !== true) return undefined;
+      terminal ??= webTerminalPort(adminRequest, hostId);
+      return terminal;
+    },
     agent: {
       ...messageLinks,
       importAttachmentData: async (data, serverId) => {

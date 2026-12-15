@@ -1,4 +1,9 @@
-import { TERMINAL_INPUT_LIMIT, type TerminalOutput, type TerminalSnapshot } from "@openbot/contracts/ipc";
+import {
+  type OpenBotDesktopApi,
+  TERMINAL_INPUT_LIMIT,
+  type TerminalOutput,
+  type TerminalSnapshot,
+} from "@openbot/contracts/ipc";
 import {
   Alert,
   AlertActions,
@@ -20,7 +25,9 @@ import { terminalPort } from "./terminal-port";
 
 export interface AgentTerminalPaneProps {
   agentId: string;
+  serverId: string;
   onClosePanel: () => void;
+  port?: OpenBotDesktopApi["terminal"] | undefined;
   resizer?: JSX.Element | undefined;
 }
 
@@ -137,6 +144,7 @@ function paletteTheme(element: HTMLElement): ITheme {
 
 export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   const { t, errorMessage } = useText();
+  const port = () => props.port ?? terminalPort().terminal;
   const [cwd, setCwd] = createSignal("");
   const [exitCode, setExitCode] = createSignal<number | null>(null);
   const [live, setLive] = createSignal(false);
@@ -148,23 +156,52 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   let seq = 0;
   let synced = false;
   let replaying = false;
+  let replayToken = 0;
+  let pending: TerminalOutput[] = [];
 
   const fitScreen = () => {
     if (terminal?.element?.clientWidth) fit?.fit();
   };
 
+  const applyOutput = (output: TerminalOutput) => {
+    const screen = terminal;
+    if (!screen) return;
+    if (output.reset) {
+      seq = output.seq;
+      screen.reset();
+      screen.write(output.data);
+      return;
+    }
+    if (output.seq <= seq) return;
+    seq = output.seq;
+    screen.write(output.data);
+  };
+
+  const flushPending = () => {
+    if (!synced || replaying) return;
+    const queued = pending;
+    pending = [];
+    for (const output of queued) applyOutput(output);
+  };
+
   const show = (snapshot: TerminalSnapshot) => {
     setCwd(snapshot.cwd);
-    setLive(snapshot.running);
+    setLive(snapshot.running && exitCode() === null);
     const screen = terminal;
     if (!screen) return;
     synced = true;
-    if (snapshot.seq === seq) return;
+    if (snapshot.seq === seq) {
+      flushPending();
+      return;
+    }
     seq = snapshot.seq;
     screen.reset();
     replaying = true;
+    const token = ++replayToken;
     screen.write(snapshot.data, () => {
-      if (terminal === screen) replaying = false;
+      if (terminal !== screen || token !== replayToken) return;
+      replaying = false;
+      flushPending();
     });
   };
 
@@ -173,10 +210,12 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     if (!screen) return;
     setFailure(null);
     synced = false;
-    terminalPort()
-      .terminal.open({ agentId: props.agentId, cols: screen.cols, rows: screen.rows })
+    replaying = false;
+    replayToken += 1;
+    pending = [];
+    port()
+      .open({ agentId: props.agentId, cols: screen.cols, rows: screen.rows }, props.serverId)
       .then((snapshot) => {
-        if (snapshot.running) setExitCode(null);
         show(snapshot);
         screen.focus();
       })
@@ -185,13 +224,14 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
   const restart = () => {
     terminal?.reset();
+    setExitCode(null);
     open();
   };
 
   const openQenexIde = () => {
     if (!live()) return;
-    void terminalPort()
-      .terminal.write({ agentId: props.agentId, data: "qenex-ide .\r" })
+    void port()
+      .write({ agentId: props.agentId, data: "qenex-ide .\r" }, props.serverId)
       .catch(() => undefined);
     terminal?.focus();
   };
@@ -221,29 +261,35 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
     fit = addon;
     fitScreen();
 
-    const port = terminalPort().terminal;
+    const terminalApi = port();
     const input = screen.onData((data) => {
       if (replaying || exitCode() !== null) return;
       for (const part of inputParts(data)) {
-        void port.write({ agentId: props.agentId, data: part }).catch(() => undefined);
+        void terminalApi.write({ agentId: props.agentId, data: part }, props.serverId).catch(() => undefined);
       }
     });
     const backgroundQuery = screen.parser.registerOscHandler(11, (data) => {
       if (data !== "?") return false;
       if (!replaying && exitCode() === null) {
-        void port.write({ agentId: props.agentId, data: backgroundReport(element) }).catch(() => undefined);
+        void terminalApi
+          .write({ agentId: props.agentId, data: backgroundReport(element) }, props.serverId)
+          .catch(() => undefined);
       }
       return true;
     });
     const resize = screen.onResize(({ cols, rows }) => {
-      if (exitCode() === null) void port.resize({ agentId: props.agentId, cols, rows }).catch(() => undefined);
+      if (exitCode() === null)
+        void terminalApi.resize({ agentId: props.agentId, cols, rows }, props.serverId).catch(() => undefined);
     });
-    const stopOutput = port.onOutput((output: TerminalOutput) => {
-      if (!synced || output.agentId !== props.agentId || output.seq <= seq) return;
-      seq = output.seq;
-      screen.write(output.data);
+    const stopOutput = terminalApi.onOutput((output: TerminalOutput) => {
+      if (output.agentId !== props.agentId) return;
+      if (!synced || replaying) {
+        pending.push(output);
+        return;
+      }
+      applyOutput(output);
     });
-    const stopExit = port.onExit((exit) => {
+    const stopExit = terminalApi.onExit((exit) => {
       if (exit.agentId !== props.agentId) return;
       setLive(false);
       setExitCode(exit.exitCode);
@@ -272,6 +318,8 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
       observer.disconnect();
       stopOutput();
       stopExit();
+      pending = [];
+      void terminalApi.release({ agentId: props.agentId }, props.serverId).catch(() => undefined);
       input.dispose();
       backgroundQuery.dispose();
       resize.dispose();

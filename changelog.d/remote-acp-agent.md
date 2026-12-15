@@ -1,5 +1,7 @@
 ### Added
 
+- The terminal pane and its QENEX IDE button now work on a joined server. The server must also be on
+  the new version.
 - A custom agent can now be an agent on another server. In Settings > Custom agents, enter the
   agent's URL and its API key instead of a command. OpenBot connects to that address and sends your
   messages there, and the agent works on the files of that server. On a joined server, the server

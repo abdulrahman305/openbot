@@ -29,6 +29,15 @@ describe("terminal decoding", () => {
     expect(decodeTerminalOutput({ agentId: "agent-1", data: "x".repeat(TERMINAL_OUTPUT_LIMIT + 1), seq: 1 })).toBe(
       null,
     );
+    expect(
+      decodeTerminalOutput({
+        agentId: "agent-1",
+        data: "x".repeat(TERMINAL_OUTPUT_LIMIT + 1),
+        seq: 1,
+        reset: true,
+      }),
+    ).toMatchObject({ reset: true });
+    expect(decodeTerminalOutput({ agentId: "agent-1", data: "ok", seq: 1, reset: "yes" })).toBe(null);
     expect(decodeTerminalOutput({ agentId: "agent-1", data: "ok" })).toBe(null);
     expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 130 })).toEqual({ agentId: "agent-1", exitCode: 130 });
     expect(decodeTerminalExit({ agentId: "agent-1", exitCode: 3_221_225_786 })).toEqual({

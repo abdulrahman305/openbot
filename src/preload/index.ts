@@ -1037,6 +1037,7 @@ const openbotApi: OpenBotDesktopApi = {
     open: decodeTerminalSnapshot,
     write: decodeVoid,
     resize: decodeVoid,
+    release: decodeVoid,
     output: dropInvalid(decodeTerminalOutput),
     exit: dropInvalid(decodeTerminalExit),
   }),

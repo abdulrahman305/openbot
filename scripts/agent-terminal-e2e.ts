@@ -165,6 +165,21 @@ try {
     return { events: batch.length, largest, ordered, received };
   });
 
+  await step("incremental reads resume from the last sequence", async () => {
+    const last = outputs.filter((entry) => entry.agentId === "agent-main").at(-1)?.seq ?? 0;
+    const before = terminals.read("agent-main", last);
+    assert.ok(before);
+    const start = output("agent-main").length;
+    terminals.write("agent-main", "echo READ-$((40+2))\r");
+    await until(() => output("agent-main").slice(start).includes("READ-42"), "READ-42");
+    const read = terminals.read("agent-main", last);
+    assert.ok(read);
+    assert.equal(read.reset, false);
+    assert.ok(read.data.includes("READ-42"), "the read returns output after the sequence");
+    assert.equal(terminals.read("agent-main", read.seq)?.data, "");
+    return { from: last, to: read.seq, bytes: read.data.length };
+  });
+
   await step("open again returns the scrollback without a new shell", async () => {
     const [, before] = await run("agent-main", "echo PID-$((40+2))-$$", /PID-42-(\d+)/);
     const snapshot = await Effect.runPromise(terminals.open({ agentId: "agent-main", ...SIZE }));

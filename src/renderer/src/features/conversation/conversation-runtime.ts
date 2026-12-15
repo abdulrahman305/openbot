@@ -31,6 +31,7 @@ import type { CodexLivePort } from "./stores/codex-live-conversation-store";
 import type { GeminiLivePort } from "./stores/gemini-live-conversation-store";
 
 export interface ConversationRuntime {
+  terminal?: OpenBotDesktopApi["terminal"] | undefined;
   agent: Pick<
     OpenBotDesktopApi["agent"],
     | "discardDraftAttachment"

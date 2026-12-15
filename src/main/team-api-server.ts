@@ -710,6 +710,7 @@ import { routeSkillSuggestionSave } from "./team-api/route-skill-suggestion-save
 import { routeSkillsAdmin } from "./team-api/route-skills-admin";
 import { routeStorage } from "./team-api/route-storage";
 import { routeTeam } from "./team-api/route-team";
+import { routeTerminal } from "./team-api/route-terminal";
 import { routeThreadMessageSearch } from "./team-api/route-thread-message-search";
 import { routeUsageCredits } from "./team-api/route-usage-credits";
 import { routeVault } from "./team-api/route-vault";
@@ -1777,6 +1778,7 @@ export class TeamApiServer {
         return;
       if ((await routeMachineResources(context, this.#options.machine)) === "handled") return;
       if ((await routeBackgroundProcesses(context, this.#options.backgroundProcesses, hidden)) === "handled") return;
+      if ((await this.#routeTerminal(context)) === "handled") return;
       if ((await routeHostedSites(context, this.#options.hostedSites)) === "handled") return;
       if ((await routeAgentAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentHostSettings(context, this.#options.admin, hidden)) === "handled") return;
@@ -2159,6 +2161,15 @@ export class TeamApiServer {
       agents: this.#options.agents,
       mailbox: this.#options.mailbox,
       attachmentPreviews: this.#options.attachmentPreviews,
+    });
+  }
+
+  #routeTerminal(context: TeamApiRequestContext): Promise<RouteOutcome> {
+    const terminal = this.#options.terminal;
+    if (!terminal) return Promise.resolve("unmatched");
+    return routeTerminal(context, {
+      terminal,
+      blockedAgentIds: () => this.#blockedAgentIds(context.member),
     });
   }
 

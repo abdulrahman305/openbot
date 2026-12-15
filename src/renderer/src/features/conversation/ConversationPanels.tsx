@@ -3,6 +3,7 @@ import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
+import { TERMINAL_CAPABILITY } from "@openbot/contracts/team-protocol/terminal-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
@@ -488,8 +489,16 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   };
   const storageReachable = () => !props.runtime || props.runtime.storageCalls !== undefined;
   let browserPreviewTrigger: HTMLButtonElement | undefined;
-  const terminalAvailable = () =>
-    Boolean(props.agent) && !channel && props.server?.kind === "local" && !props.runtime && !platform.chatWindow;
+  const terminalAvailable = () => {
+    if (!props.agent || channel || platform.chatWindow) return false;
+    if (props.runtime) return props.runtime.terminal !== undefined;
+    return (
+      Boolean(props.server) &&
+      (props.server?.kind === "local" || serverSupportsCapability(props.server, TERMINAL_CAPABILITY))
+    );
+  };
+  const terminalServerId = () => props.server?.id ?? LOCAL_SERVER_ID;
+  const terminalCalls = () => props.runtime?.terminal;
   const filesSource = (): ChatFilesSource | undefined => {
     if (channel) return { scope: "channel", channelId: channel.id };
     const threadId = props.agent?.threadId;
@@ -833,6 +842,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       {(agentId) => (
         <AgentTerminalPane
           agentId={agentId}
+          serverId={terminalServerId()}
+          port={terminalCalls()}
           onClosePanel={() => closeSidePanelPane("terminal")}
           resizer={paneResizer(split, "agent-terminal-panel")}
         />

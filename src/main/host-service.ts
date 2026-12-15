@@ -171,6 +171,7 @@ interface HostServiceOptions {
   dashboardPages?: ForwardedApiOptions["dashboardPages"];
   machine?: ForwardedApiOptions["machine"];
   backgroundProcesses?: ForwardedApiOptions["backgroundProcesses"];
+  terminal?: ForwardedApiOptions["terminal"];
   liveVoice?: ForwardedApiOptions["liveVoice"];
   geminiLive?: ForwardedApiOptions["geminiLive"];
   voiceTranscription?: ForwardedApiOptions["voiceTranscription"];
@@ -554,6 +555,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.dashboardPages === undefined ? {} : { dashboardPages: options.dashboardPages }),
       ...(options.machine === undefined ? {} : { machine: options.machine }),
       ...(options.backgroundProcesses === undefined ? {} : { backgroundProcesses: options.backgroundProcesses }),
+      ...(options.terminal === undefined ? {} : { terminal: options.terminal }),
       ...(options.liveVoice === undefined ? {} : { liveVoice: options.liveVoice }),
       ...(options.geminiLive === undefined ? {} : { geminiLive: options.geminiLive }),
       ...(options.voiceTranscription === undefined ? {} : { voiceTranscription: options.voiceTranscription }),

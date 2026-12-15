@@ -47,18 +47,36 @@ export interface AgentTerminalsOptions {
   sendExit: (exit: TerminalExit) => void;
 }
 
+interface OutputChunk {
+  seq: number;
+  data: string;
+}
+
 interface Output {
   data: string;
   seq: number;
   pending: string;
   flush: ReturnType<typeof setTimeout> | null;
+  chunks: OutputChunk[];
+  chunksLength: number;
 }
 
 interface Shell {
   pty: IPty;
   cwd: string;
   running: boolean;
+  exitCode: number | null;
   exited: Promise<void>;
+}
+
+export interface TerminalReadResult {
+  agentId: string;
+  cwd: string;
+  data: string;
+  seq: number;
+  running: boolean;
+  exitCode: number | null;
+  reset: boolean;
 }
 
 const BLOCKED_VARIABLES = new Set([
@@ -198,6 +216,40 @@ export class AgentTerminals {
     if (shell?.running) shell.pty.resize(size.cols, size.rows);
   }
 
+  read(agentId: string, afterSeq: number): TerminalReadResult | null {
+    const shell = this.#shells.get(agentId);
+    if (!shell) return null;
+    this.#flush(agentId);
+    const output = this.#outputs.get(agentId);
+    const last = output?.seq ?? 0;
+    const first = output?.chunks[0]?.seq ?? last + 1;
+    const reset = afterSeq > last || afterSeq + 1 < first;
+    let data = output?.data ?? "";
+    let seq = last;
+    if (!reset) {
+      data = "";
+      const chunks = output?.chunks ?? [];
+      let start = chunks.length;
+      while (start > 0 && (chunks[start - 1]?.seq ?? 0) > afterSeq) start -= 1;
+      for (let index = start; index < chunks.length; index += 1) {
+        const chunk = chunks[index];
+        if (!chunk) continue;
+        if (data.length > 0 && data.length + chunk.data.length > TERMINAL_OUTPUT_LIMIT) break;
+        data += chunk.data;
+        seq = chunk.seq;
+      }
+    }
+    return {
+      agentId,
+      cwd: homeRelative(shell.cwd),
+      data,
+      seq,
+      running: shell.running,
+      exitCode: shell.exitCode,
+      reset,
+    };
+  }
+
   readonly close = Effect.fn("AgentTerminals.close")(function* (this: AgentTerminals, agentId: string) {
     const shell = this.#shells.get(agentId);
     this.#shells.delete(agentId);
@@ -259,13 +311,14 @@ export class AgentTerminals {
     const exited = new Promise<void>((resolve) => {
       markExited = resolve;
     });
-    const shell: Shell = { pty, cwd: agent.workspacePath, running: true, exited };
+    const shell: Shell = { pty, cwd: agent.workspacePath, running: true, exitCode: null, exited };
     this.#shells.set(agent.id, shell);
     pty.onData((data) => {
       if (this.#shells.get(agent.id) === shell) this.#append(agent.id, data);
     });
     pty.onExit(({ exitCode }) => {
       shell.running = false;
+      shell.exitCode = exitCode;
       markExited();
       if (this.#shells.get(agent.id) !== shell) return;
       this.#flush(agent.id);
@@ -277,7 +330,7 @@ export class AgentTerminals {
   #append(agentId: string, data: string): void {
     let output = this.#outputs.get(agentId);
     if (!output) {
-      output = { data: "", seq: 0, pending: "", flush: null };
+      output = { data: "", seq: 0, pending: "", flush: null, chunks: [], chunksLength: 0 };
       this.#outputs.set(agentId, output);
     }
     output.pending += data;
@@ -296,7 +349,14 @@ export class AgentTerminals {
     output.data = scrollbackTail(output.data + pending);
     for (let start = 0; start < pending.length; start += TERMINAL_OUTPUT_LIMIT) {
       output.seq += 1;
-      this.#options.sendOutput({ agentId, data: pending.slice(start, start + TERMINAL_OUTPUT_LIMIT), seq: output.seq });
+      const data = pending.slice(start, start + TERMINAL_OUTPUT_LIMIT);
+      output.chunks.push({ seq: output.seq, data });
+      output.chunksLength += data.length;
+      this.#options.sendOutput({ agentId, data, seq: output.seq });
+    }
+    while (output.chunksLength > TERMINAL_SCROLLBACK_LIMIT && output.chunks.length > 1) {
+      const oldest = output.chunks.shift();
+      output.chunksLength -= oldest?.data.length ?? 0;
     }
   }
 

@@ -15,7 +15,12 @@ export function decodeTerminalSnapshot(value: unknown): TerminalSnapshot {
 
 export function decodeTerminalOutput(value: unknown): TerminalOutput | null {
   if (!isTerminalOutput(value)) return null;
-  return { agentId: value.agentId, data: value.data, seq: value.seq };
+  return {
+    agentId: value.agentId,
+    data: value.data,
+    seq: value.seq,
+    ...(value.reset === undefined ? {} : { reset: value.reset }),
+  };
 }
 
 export function decodeTerminalExit(value: unknown): TerminalExit | null {
