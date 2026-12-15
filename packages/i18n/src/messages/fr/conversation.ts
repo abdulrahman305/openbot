@@ -244,5 +244,6 @@ export const messages = {
   "conversation.tasks.title": "Fils",
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Le shell s’est arrêté avec le code {code}.",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "Redémarrer",
 } as const satisfies PartialTranslation<typeof source>;

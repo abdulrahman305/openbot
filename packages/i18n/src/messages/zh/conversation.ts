@@ -238,5 +238,6 @@ export const messages = {
   "conversation.tasks.title": "话题",
   "conversation.sidePanel.pane.terminal": "终端",
   "conversation.terminal.exited": "Shell 已退出，代码为 {code}。",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "重新启动",
 } as const satisfies PartialTranslation<typeof source>;

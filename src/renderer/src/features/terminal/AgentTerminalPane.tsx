@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertIcon,
   Button,
+  Code,
   RotateCcw,
   TriangleAlert,
   X,
@@ -138,6 +139,7 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   const { t, errorMessage } = useText();
   const [cwd, setCwd] = createSignal("");
   const [exitCode, setExitCode] = createSignal<number | null>(null);
+  const [live, setLive] = createSignal(false);
   const [failure, setFailure] = createSignal<string | null>(null);
   let pane: HTMLElement | undefined;
   let host: HTMLDivElement | undefined;
@@ -153,6 +155,7 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
 
   const show = (snapshot: TerminalSnapshot) => {
     setCwd(snapshot.cwd);
+    setLive(snapshot.running);
     const screen = terminal;
     if (!screen) return;
     synced = true;
@@ -183,6 +186,14 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
   const restart = () => {
     terminal?.reset();
     open();
+  };
+
+  const openQenexIde = () => {
+    if (!live()) return;
+    void terminalPort()
+      .terminal.write({ agentId: props.agentId, data: "qenex-ide .\r" })
+      .catch(() => undefined);
+    terminal?.focus();
   };
 
   onSettled(() => {
@@ -233,7 +244,9 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
       screen.write(output.data);
     });
     const stopExit = port.onExit((exit) => {
-      if (exit.agentId === props.agentId) setExitCode(exit.exitCode);
+      if (exit.agentId !== props.agentId) return;
+      setLive(false);
+      setExitCode(exit.exitCode);
     });
 
     const observer = new ResizeObserver(() => fitScreen());
@@ -280,6 +293,17 @@ export default function AgentTerminalPane(props: AgentTerminalPaneProps) {
         <span class="agent-terminal-cwd" title={cwd()}>
           {cwd()}
         </span>
+        <Button
+          type="button"
+          variant="ghost"
+          class="browser-toolbar-button"
+          aria-label={t("conversation.terminal.qenexIde")}
+          title={t("conversation.terminal.qenexIde")}
+          disabled={!live() || exitCode() !== null}
+          onClick={() => openQenexIde()}
+        >
+          <Code class="browser-toolbar-icon" aria-hidden="true" />
+        </Button>
         <Button
           type="button"
           variant="ghost"

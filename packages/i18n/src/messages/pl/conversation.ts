@@ -243,5 +243,6 @@ export const messages = {
   "conversation.tasks.title": "Wątki",
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Powłoka zakończyła działanie z kodem {code}.",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "Uruchom ponownie",
 } as const satisfies PartialTranslation<typeof source>;

@@ -240,5 +240,6 @@ export const messages = {
   "conversation.tasks.title": "เธรด",
   "conversation.sidePanel.pane.terminal": "เทอร์มินัล",
   "conversation.terminal.exited": "เชลล์หยุดทำงานด้วยรหัส {code}",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "เริ่มใหม่",
 } as const satisfies PartialTranslation<typeof source>;

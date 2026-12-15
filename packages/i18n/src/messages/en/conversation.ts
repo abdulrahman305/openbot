@@ -240,5 +240,6 @@ export const messages = defineMessages("conversation", {
   "conversation.tasks.title": "Threads",
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "The shell stopped with code {code}.",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "Restart",
 });

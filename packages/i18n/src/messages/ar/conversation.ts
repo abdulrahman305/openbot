@@ -252,5 +252,6 @@ export const messages = {
   "conversation.tasks.title": "السلاسل",
   "conversation.sidePanel.pane.terminal": "الطرفية",
   "conversation.terminal.exited": "توقفت الصدفة بالرمز {code}.",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "إعادة التشغيل",
 } as const satisfies PartialTranslation<typeof source>;

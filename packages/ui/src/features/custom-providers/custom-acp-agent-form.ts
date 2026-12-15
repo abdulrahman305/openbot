@@ -84,7 +84,10 @@ export function presetAcpAgentDraft(preset: AcpAgentPreset): CustomAcpAgentDraft
     displayName: preset.name,
     command: preset.command,
     args: formatAgentArgs(preset.args),
-    env: [{ name: "", value: "" }],
+    env:
+      preset.env && preset.env.length > 0
+        ? preset.env.map((row) => ({ name: row.name, value: row.value }))
+        : [{ name: "", value: "" }],
     usagePrompt: "",
     url: "",
     apiKey: "",

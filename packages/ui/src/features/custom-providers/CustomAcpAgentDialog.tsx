@@ -143,6 +143,7 @@ export function CustomAcpAgentDialog(props: CustomAcpAgentDialogProps) {
       state.displayName = next.displayName;
       state.command = next.command;
       state.args = next.args;
+      state.env = next.env;
       state.url = next.url;
     });
   }

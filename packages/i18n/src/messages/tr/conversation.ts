@@ -243,5 +243,6 @@ export const messages = {
   "conversation.tasks.title": "Mesaj dizileri",
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Kabuk {code} koduyla durdu.",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "Yeniden başlat",
 } as const satisfies PartialTranslation<typeof source>;

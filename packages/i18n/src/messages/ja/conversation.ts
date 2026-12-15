@@ -240,5 +240,6 @@ export const messages = {
   "conversation.tasks.title": "スレッド",
   "conversation.sidePanel.pane.terminal": "ターミナル",
   "conversation.terminal.exited": "シェルがコード {code} で終了しました。",
+  "conversation.terminal.qenexIde": "QENEX IDE",
   "conversation.terminal.restart": "再起動",
 } as const satisfies PartialTranslation<typeof source>;

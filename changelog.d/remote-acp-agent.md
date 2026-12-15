@@ -9,3 +9,7 @@
 - Windows on ARM64: OpenBot now has a native installer for Snapdragon X Elite and other ARM64
   computers. Parakeet voice transcription uses the Qualcomm NPU; other local voice models and the
   built-in agent programs run on the CPU or under Windows ARM64 emulation.
+- Add the QENEX Eve preset to custom ACP agents. It fills the `qenex-eve-acp` command and
+  the `QENEX_EVE_URL` environment variable.
+- Add a QENEX IDE button to the terminal pane. It starts `qenex-ide` in the agent
+  workspace.
