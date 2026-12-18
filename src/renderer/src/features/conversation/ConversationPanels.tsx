@@ -7,7 +7,7 @@ import { AGENT_MEET_CAPABILITY, AGENT_MEET_RECOVERY_CAPABILITY } from "@openbot/
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
 import { TERMINAL_CAPABILITY } from "@openbot/contracts/team-protocol/terminal-v1";
 import { SPREADSHEET_CELLS_CAPABILITY } from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
-import { WORKSPACE_DIRECTORY_CAPABILITY from "@openbot/contracts/team-protocol/workspace-directory-v1";
+import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import type { MeetAction } from "@openbot/team-client/meet-transcript";
 import { classifyFailure } from "@openbot/telemetry";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
