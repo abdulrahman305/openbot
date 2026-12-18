@@ -24,6 +24,7 @@ export function collectProviderUsage(
   if (method === "turn/started") {
     const turnId = getString(getRecord(params, "turn"), "id");
     if (turnId) usage.startTurn(agent.id, session.id, turnId, session.provider, agent.model);
+    if (session.provider === "antigravity") usage.antigravitySubagentUsageSince();
     return;
   }
   if (method === "model/rerouted") {
@@ -105,6 +106,7 @@ export function collectProviderUsage(
         output: count(value.outputTokens),
       },
     });
+    recordAntigravitySubagents(usage, agent.id, session.id, turnId, params);
     return;
   }
   if (session.provider === "opencode") {
@@ -143,14 +145,14 @@ export function collectProviderUsage(
     });
     return;
   }
-  if (session.provider === "acp") {
+  if (session.provider === "acp" || session.provider === "mistral") {
     usage.record({
       agentId: agent.id,
       sessionId: session.id,
       turnId,
       provider: session.provider,
       model,
-      counterId: `${session.id}:acp:${getString(params, "promptId") ?? turnId}`,
+      counterId: `${session.id}:${session.provider}:${getString(params, "promptId") ?? turnId}`,
       costCounterId: `${session.id}:grok`,
       baseline: false,
       tokens: acpTokens(value),
@@ -175,6 +177,40 @@ export function collectProviderUsage(
   });
 }
 
+function recordAntigravitySubagents(
+  usage: AgentUsage,
+  agentId: string,
+  sessionId: string,
+  turnId: string,
+  params: unknown,
+): void {
+  const entries = isDynamicRecord(params) && Array.isArray(params.subagentUsage) ? params.subagentUsage : [];
+  if (entries.length === 0) return;
+  const since = Date.parse(usage.antigravitySubagentUsageSince());
+  for (const entry of entries) {
+    const conversationId = getString(entry, "conversationId");
+    const model = getString(entry, "model");
+    const tokens = getRecord(entry, "tokens");
+    if (!conversationId || !isAgentModel(model) || !tokens) continue;
+    usage.record({
+      agentId,
+      sessionId,
+      turnId,
+      provider: "antigravity",
+      model,
+      counterId: `antigravity:subagent:${conversationId}:${model}`,
+      baseline: !(isDynamicRecord(entry) && typeof entry.modifiedAt === "number" && entry.modifiedAt >= since),
+      skipEmpty: true,
+      tokens: {
+        uncachedInput: count(tokens.uncachedInput),
+        cachedInput: count(tokens.cachedInput),
+        cacheCreation: count(tokens.cacheCreation),
+        output: count(tokens.output),
+      },
+    });
+  }
+}
+
 export function workflowUsageObserver(
   usage: AgentUsage,
   provider: ProviderSession["provider"],
@@ -191,7 +227,7 @@ export function workflowUsageObserver(
 }
 
 export function sideSessionUsageObserver(
-  kind: "memory-review" | "finish-check" | "web-search" | "voice-summary" | "thread-title",
+  kind: "memory-review" | "follow-up" | "finish-check" | "web-search" | "voice-summary" | "thread-title" | "meet-reply",
   usage: AgentUsage,
   agentId: string,
   provider: ProviderSession["provider"],

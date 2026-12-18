@@ -241,9 +241,10 @@ setting `SESSION_START_TICKET` turns it on (`on`). It is not set in the producti
   `decodeRemoteSessionStart`. With no `sessionTicket`, or one that does not decode, they send the
   ticket route as before. An old Worker ignores the key. The browser extension now starts its session
   through `createBootstrap` too.
-- The start route does not accept an access token. `requiresAccountSessionToken` now lists
-  `POST /v2/remote/sessions`, so a client sends the session token at once. Before, a client with an
-  access token got a 401 and sent the start again with the session token.
+- The start route accepts both the session token and a valid access token (resolving the backing
+  session token hash so older clients that send an access token do not get a 401, drop their
+  access token and retry). `requiresAccountSessionToken` still lists `POST /v2/remote/sessions`
+  so newer clients send the session token directly.
 - Signal accepts each ticket one time only (replay check on the ticket `jti`), so a client cannot
   use a ticket again in the same session. A reconnect uses the resume token, or a new ticket.
 
@@ -495,8 +496,7 @@ less than 30 s after its open, can wait more than 3 s and send a false `offline`
 `bun run test:host-live-client` (`scripts/host-live-client-e2e.ts`) drives the real service against
 a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
 path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
-failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
-job.
+failed opens, 404, 401, 403, a new credential, sign-out and shutdown. It is a manual check.
 
 ### Presence client
 
@@ -524,7 +524,7 @@ the shared client, the desktop account live connection and `RemoteServerManager`
 server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
-no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+no host list. It does not drive the web or mobile UI. It is a manual check.
 
 ## Live Activity pushes
 

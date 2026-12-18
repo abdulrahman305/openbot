@@ -67,10 +67,12 @@ import { CUSTOM_AGENTS_V2_ROUTES } from "@openbot/contracts/team-protocol/custom
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import { CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
-import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_LINK_ROUTES, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GEMINI_LIVE_VOICE_ROUTES } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
@@ -124,6 +126,7 @@ import { PUSH_NOTIFICATION_VOICE_CALL_ROUTES } from "@openbot/contracts/team-pro
 import { ANDROID_PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-v1";
 import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import { ROUTINE_CALENDAR_WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { ROUTINE_CHECK_SCRIPTS_ROUTES } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_ROUTES } from "@openbot/contracts/team-protocol/routine-flow-stop-v1";
 import { ROUTINE_FLOWS_ROUTES } from "@openbot/contracts/team-protocol/routine-flows-v1";
@@ -141,6 +144,7 @@ import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pi
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
+import { SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { STORAGE_CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
 import { STORAGE_USER_FILES_ROUTES } from "@openbot/contracts/team-protocol/storage-user-files-v1";
@@ -248,6 +252,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   SERVER_AUDIT_ROUTES.read,
   SERVER_RECAP_ROUTES.recap,
   ROUTINE_CALENDAR_ROUTES.calendar,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
   STORAGE_ROUTES.usage,
   STORAGE_DISK_ROUTES.disk,
   STORAGE_USER_FILES_ROUTES.disk,
@@ -255,6 +260,8 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   DASHBOARD_ROUTES.read,
   DASHBOARD_PAGES_ROUTES.list,
   DASHBOARD_PAGES_ROUTES.read,
+  CUSTOM_WIDGETS_ROUTES.read,
+  CUSTOM_WIDGETS_ROUTES.picture,
   STORAGE_CHANNEL_ROUTES.files,
   MACHINE_RESOURCES_ROUTES.metrics,
   MACHINE_RESOURCES_ROUTES.alerts,
@@ -313,6 +320,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   CUSTOM_PROVIDER_HARNESS_ROUTES.customList,
   CUSTOM_PROVIDER_EDIT_ROUTES.customList,
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList,
   CUSTOM_AGENTS_ROUTES.list,
   CUSTOM_AGENTS_V2_ROUTES.list,
   PROVIDERS_ADMIN_ROUTES.runtimesStatus,
@@ -338,6 +346,8 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   EMAIL_ROUTES.overview,
   EMAIL_ROUTES.list,
   EMAIL_ROUTES.thread,
+  EMAIL_LINK_ROUTES.messageLink,
+  EMAIL_LINK_ROUTES.locate,
   PROVIDER_ACCOUNTS_ROUTES.list,
   PROVIDER_ACCOUNTS_ROUTES.usage,
   PROVIDER_ACCOUNTS_ROUTES.signInStatus,
@@ -421,6 +431,7 @@ const MESSAGE_PATHS: ReadonlySet<string> = new Set([
   GEMINI_LIVE_VOICE_ROUTES.ask,
   SKILL_LEARNING_ROUTES.save,
   VOICE_MESSAGE_AUDIO_ROUTES.send,
+  SPOKEN_MESSAGE_ROUTES.send,
 ]);
 const MESSAGE_PREFIXES = [
   "/v1/agent-context/",
@@ -477,6 +488,7 @@ const WORKSPACE_PATHS: ReadonlySet<string> = new Set([
   CUSTOM_PROVIDER_EDIT_ROUTES.customDelete,
   CUSTOM_PROVIDER_HARNESS_ROUTES.customDelete,
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customDelete,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete,
   BROWSER_PROFILES_ROUTES.delete,
 ]);
 const WORKSPACE_PREFIXES = [

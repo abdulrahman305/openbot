@@ -85,6 +85,8 @@ import {
   type MessagingDriver,
   type MessagingIngress,
   type MessagingTransport,
+  type PostChange,
+  PostTagsRefused,
   type RecentMessages,
   type StatusReaction,
   TelegramCallError,
@@ -313,6 +315,8 @@ export class MessagingService {
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
       telegram: (connectionId, send) => this.#outboundTelegram(connectionId, send),
       slack: (connectionId, send) => this.#outboundSlack(connectionId, send),
+      changePost: (connectionId, placeId, change, askerIds) =>
+        this.#outboundChangePost(connectionId, placeId, change, askerIds),
     });
     this.#ingress?.handle((workspaceId, delivery) => this.deliver(workspaceId, delivery));
     const records = this.#threads.store.connections();
@@ -1751,8 +1755,8 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
-  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
-    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+  #delegatedStatus(linkId: string, platformMessageId: string | null, onlyThisMessage: boolean): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId, onlyThisMessage);
     const [request] = requests;
     if (!request) return null;
     const agent =
@@ -2037,6 +2041,33 @@ export class MessagingService {
       : { ...posted, skippedFiles };
   });
 
+  readonly #outboundChangePost = Effect.fn("MessagingService.outboundChangePost")(function* (
+    this: MessagingService,
+    connectionId: string,
+    placeId: string,
+    change: PostChange,
+    askerIds: readonly string[],
+  ) {
+    const live = this.#live.get(connectionId);
+    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
+    const adapter = live.adapter;
+    if (!adapter.changePost || !adapter.canChangePosts) return { error: POST_CHANGE_DISCORD_ONLY };
+    for (const askerId of askerIds) {
+      const refused = yield* adapter.canChangePosts(placeId, askerId).pipe(
+        Effect.map((allowed) => (allowed ? null : POST_CHANGE_NOT_MODERATOR)),
+        Effect.catch((failure) =>
+          Effect.succeed(passingFailure(failure) ? POST_CHANGE_UNCHECKED : postChangeRefusal(failure)),
+        ),
+      );
+      if (refused) return { error: refused };
+    }
+    const applied = change.action === "rename" ? { ...change, name: redactPostText(change.name) } : change;
+    return yield* adapter.changePost(placeId, applied).pipe(
+      Effect.as({ changed: change.action }),
+      Effect.catch((failure) => Effect.succeed({ error: postChangeRefusal(failure) })),
+    );
+  });
+
   readonly #outboundDiscord = Effect.fn("MessagingService.outboundDiscord")(function* (
     this: MessagingService,
     connectionId: string,
@@ -2203,7 +2234,8 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
+      (onlyThisMessage) =>
+        this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null, onlyThisMessage),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
@@ -2744,6 +2776,10 @@ function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[
 
 const WHATSAPP_LOCAL_REFUSALS = new Map([
   [
+    "place_unknown",
+    "OpenBot sent nothing: this place is not a WhatsApp chat id or phone number. Get the place ids with openbot.messaging_list_places. To answer the conversation that you answer now, give the answer in your normal reply. Do not tell the user to allow a chat because of this error.",
+  ],
+  [
     "place_not_allowed",
     "OpenBot sent nothing: the user did not allow this WhatsApp chat. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this chat. Then the post can go to it.",
   ],
@@ -2765,6 +2801,54 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
 
 const DISCORD_NOT_LINKED =
   "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
+
+const POST_CHANGE_DISCORD_ONLY =
+  "Only a Discord forum post or thread can be renamed, locked, closed, pinned or deleted. Use the connection of a Discord server.";
+
+const POST_CHANGE_UNCHECKED =
+  "OpenBot could not check the Discord permissions of the person who asked, so the post did not change. Try again in a minute.";
+
+const POST_CHANGE_NOT_MODERATOR =
+  "The person who asked does not have Manage Threads in this place, so the post did not change. Tell the person that only a moderator can ask for this change.";
+
+const POST_CHANGE_NO_POST = "Discord has no post or thread with that id in this server. The post did not change.";
+
+const POST_CHANGE_REFUSALS = new Map([
+  [
+    "forbidden",
+    "Discord refused the change. The OpenBot bot needs the Manage Threads permission in this place: a Discord admin gives it to the OpenBot role in Server Settings, then Roles. Or the place is not in this Discord server.",
+  ],
+  [
+    "invalid_request",
+    "Discord refused the change. The place must be a forum post or a thread, pin and unpin work only on a forum post, and Discord keeps one pinned post in each forum. Do not try again with the same arguments.",
+  ],
+  ["not_found", POST_CHANGE_NO_POST],
+  [
+    "discord_failed",
+    "Discord did not finish the change. A part of it can be applied already, and a closed post can be open now. Check the post with openbot.messaging_history before you try again.",
+  ],
+]);
+
+const PASSING_DISCORD_CODES = new Set([
+  "rate_limited",
+  "discord_failed",
+  "unavailable",
+  "unreachable",
+  "invalid_answer",
+]);
+
+function passingFailure(failure: MessagingAdapterError): boolean {
+  const cause = failure.cause;
+  return (
+    !(cause instanceof DiscordApiError) || PASSING_DISCORD_CODES.has(cause.code) || cause.code.startsWith("http_5")
+  );
+}
+
+function postChangeRefusal(failure: MessagingAdapterError): string {
+  const cause = failure.cause;
+  if (cause instanceof PostTagsRefused) return cause.message;
+  return (cause instanceof DiscordApiError ? POST_CHANGE_REFUSALS.get(cause.code) : undefined) ?? refusal(failure);
+}
 
 const TELEGRAM_RELAY_REFUSALS = new Map([
   [
@@ -2826,7 +2910,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  delegated: () => string | null,
+  delegated: (onlyThisMessage: boolean) => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2846,6 +2930,17 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
+  const quietHandoff =
+    quietClearsReaction &&
+    !quiet &&
+    !answerOnly &&
+    !activity.followUp &&
+    !activity.teammateRequest &&
+    activity.answer &&
+    isQuietAnswer(activity.answer)
+      ? delegated(true)
+      : null;
+  if (quietHandoff) return { answer: false, text: quietHandoff, reaction };
   if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
@@ -2855,7 +2950,7 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  const delegatedText = activity.followUp ? null : delegated();
+  const delegatedText = activity.followUp ? null : delegated(false);
   if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };

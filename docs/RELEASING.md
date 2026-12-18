@@ -167,12 +167,14 @@ A tag build signs the Windows release with Azure Artifact Signing. It needs no s
   the steps after the build have no Azure session. That overlay adds
   `win.azureSignOptions` and `forceCodeSigning`. electron-builder signs `OpenBot.exe`, every `.exe` from
   `extraResources` (the remote desktop runtime and the Computer Use driver), the NSIS
-  installer, and its uninstaller. It does not sign the `.node` and `.dll` files of the voice runtime,
-  because the overlay sets no `win.signExts`. The provider CLIs are not packaged on Windows, so their
-  vendor signatures do not change.
+  installer, and its uninstaller. The overlay's `win.signExts` also signs every `.dll` and `.node`
+  file: Electron's (such as `ffmpeg.dll` and `vk_swiftshader.dll`), the native modules, and the voice
+  runtime. Smart App Control blocks an unsigned DLL, and OpenBot then does not open. The provider
+  CLIs are not packaged on Windows, so their vendor signatures do not change.
 - `verify:package:win --require-signature` requires a valid signature with the `app-update.yml`
-  publisher on each of those executables, and the next step requires the same signer on the
-  installer. A dry run requires `NotSigned` instead.
+  publisher on each of those executables and on each `.dll` and `.node` file in the package, and the
+  next step requires the same signer on the installer. A dry run requires `NotSigned` on the
+  executables instead.
 - `-f mode=windows-signing` checks the login and the signing service without a release (see
   [Publish a version](#publish-a-version) for the command).
 
@@ -308,13 +310,19 @@ Linux arm64 builds only for local development and has no release artifact.
 
 ## Pin the Gemini CLI
 
-`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider by hand. Read the
-tag of `https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest` and set
-`version` to it (the tags have no `v`). For each target, download `agy_cli_<target>.tar.gz`
-(`agy_cli_windows_x64.zip` on Windows) from that release, and check its SHA-256 against the asset
-`digest`. Set `url`, `assetSha256`, `downloadBytes`, `installedBytes` (the size of the extracted
-`antigravity` or `antigravity.exe`) and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on
-Windows). Do not commit an archive: Google's license does not allow redistribution.
+`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider. Unlike other
+providers, Gemini does not update automatically from upstream GitHub releases. Instead, installed
+OpenBot apps read `native-runtime.lock.json` from `main` at each update check and automatically
+update managed Gemini installs when the pinned `antigravity` version advances.
+
+Run `bun run pin:antigravity-runtime` to pin the latest upstream release (or pass a version, such
+as `bun run pin:antigravity-runtime 1.5.5`; add `--dry-run` to print the entry without writing).
+The script reads `https://api.github.com/repos/google-antigravity/antigravity-cli/releases`,
+downloads `agy_cli_<target>.tar.gz` (`agy_cli_windows_x64.zip` on Windows) for all five targets,
+checks each SHA-256 against the asset `digest`, records `url`, `assetSha256`, `downloadBytes`,
+`installedBytes` and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on Windows), and
+updates `native-runtime.lock.json`. Merge the change to `main` to roll out the update to OpenBot
+users. Do not commit an archive: Google's license does not allow redistribution.
 
 ## Pin the Cursor CLI
 

@@ -22,7 +22,7 @@ import {
   decodeTeamProtocolV8CurrentEvent,
   decodeTeamProtocolV10WebRtcHttpResponse,
   encodeTeamProtocolV2Frame,
-  encodeTeamProtocolV9WebRtcHttpRequest,
+  encodeTeamProtocolV10WebRtcHttpRequest,
   FILE_REQUEST_ID_CAPABILITY,
   TEAM_BOOTSTRAP_CAPABILITIES,
   TEAM_PROTOCOL_V2_CHANNELS,
@@ -766,6 +766,7 @@ export function createRemoteTeamPeer(
       if (!value && active) inactiveSince = now;
       if (value) inactiveSince = null;
       active = value;
+      files.setActive(value);
       const state = peer;
       if (!state) return;
       if (!active) {
@@ -2153,12 +2154,14 @@ export function createRemoteTeamPeer(
                     sideRoute.response(pending.path, status, body, {
                       historyExtent: true,
                       channelAttention: true,
+                      routineCards: true,
                       agentTaskUiBlocks: true,
                       promptMultiSelect: true,
                       channelIsolation: true,
                       channelPicture: true,
                       channelBrowser: true,
                       channelTaskRetry: true,
+                      channelParallelLimit: true,
                       channelSeenSubtasks: true,
                       channelTaskWaits: true,
                       channelTaskWaitsV2: true,
@@ -2231,7 +2234,12 @@ export function createRemoteTeamPeer(
         return;
       }
       const channel = yield* peerDecode(() =>
-        optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true, deltaItemType: true }),
+        optionalTeamEvent(frame.payload, {
+          routineCards: true,
+          agentTaskUiBlocks: true,
+          promptMultiSelect: true,
+          deltaItemType: true,
+        }),
       );
       const decoded = channel
         ? { status: "known" as const, event: optionalTeamEventToCurrent(channel) }
@@ -2474,13 +2482,14 @@ export function createRemoteTeamPeer(
                   channelPicture: true,
                   channelBrowser: true,
                   channelTaskRetry: true,
+                  channelParallelLimit: true,
                   providerManyAccounts: true,
                   providerManyAccountsV2: true,
                 }),
               )
             : // A caller names a provider and model on agent creation only when the host advertises
               yield* peerDecode(() =>
-                encodeTeamProtocolV9WebRtcHttpRequest(method, path, body, {
+                encodeTeamProtocolV10WebRtcHttpRequest(method, path, body, {
                   preserveSemanticTags: true,
                   agentCreateModel: true,
                 }),

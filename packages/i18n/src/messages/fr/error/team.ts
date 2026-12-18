@@ -86,6 +86,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Les couleurs d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.agentVoicesUnsupported": "Les voix d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.voiceAudioUnsupported": "Cette connexion ne peut pas envoyer d’enregistrements vocaux aux modèles.",
+  "error.team.spokenMessagesUnsupported": "Cette connexion ne peut pas envoyer de messages depuis un appel vocal.",
   "error.team.chatColorsUnsupported": "Les couleurs de discussion ne sont pas prises en charge par cette connexion.",
   "error.team.routineRunPlaceUnsupported": "Cette connexion ne peut pas changer l’endroit où une routine s’exécute.",
   "error.team.routinePauseReasonsUnsupported": "Cette connexion ne peut pas montrer pourquoi une routine est en pause.",
@@ -116,6 +117,7 @@ export const messages = {
   "error.team.libraryFoldersUnsupported":
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
   "error.team.dashboardUnsupported": "Cette connexion ne prend pas en charge le Tableau de bord.",
+  "error.team.customWidgetsUnsupported": "Cette connexion ne prend pas en charge les widgets d’écran d’accueil.",
   "error.team.dashboardPagesUnsupported": "Cette connexion ne prend pas en charge les pages du Tableau de bord.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -133,6 +135,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Cette connexion ne prend pas en charge la compaction du contexte.",
   "error.team.messageDeleteUnsupported": "Cette connexion ne permet pas de supprimer des messages.",
   "error.team.workspaceDirectoryUnsupported": "L’affichage des dossiers n’est pas pris en charge par cette connexion.",
+  "error.team.spreadsheetCellsUnsupported": "Cette connexion ne permet pas de modifier les feuilles de calcul.",
   "error.team.conversationFileSearchUnsupported":
     "La recherche de fichiers n’est pas prise en charge par cette connexion.",
   "error.team.threadMessageSearchUnsupported":
@@ -171,6 +174,8 @@ export const messages = {
   "error.team.localServersUnsupported": "Cette connexion ne prend pas en charge les serveurs sur cet ordinateur.",
   "error.team.routineResultsUnsupported": "Cette connexion ne prend pas en charge les destinations des routines.",
   "error.team.agentMemoryLimitUnsupported": "Cette connexion ne prend pas en charge la limite de souvenirs des agents.",
+  "error.team.agentMemoryArchiveUnsupported":
+    "Ce serveur ne peut pas archiver les souvenirs. Mettez à jour le serveur.",
   "error.team.agentFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers des agents.",
   "error.team.channelFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers des canaux.",
   "error.team.folderUnavailable": "Ce dossier n’est pas disponible sur l’ordinateur hôte.",

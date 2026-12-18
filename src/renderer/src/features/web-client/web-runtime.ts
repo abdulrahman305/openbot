@@ -47,6 +47,7 @@ import type {
   CrmCustomer,
   DuplicateAgentResult,
   EditQueuedMessageInput,
+  EditSpreadsheetCellInput,
   HiddenAgentsSnapshot,
   InvitePreview,
   LocalBrowserSecretResponse,
@@ -77,6 +78,8 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  SpreadsheetCellInput,
+  SpreadsheetCellValue,
   SteerQueuedMessageInput,
   TeamInviteSummary,
   TeamMemberSummary,
@@ -95,6 +98,7 @@ import {
   decodeAgentSteeringModels,
   decodeCreditsAskMuted,
   decodeProviderModelSources,
+  decodeSpreadsheetCellValue,
   decodeUsageCredits,
   decodeWorkspaceDirectory,
   isAccountUsage,
@@ -222,6 +226,7 @@ import {
 } from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
   decodeCreditsHoldResponse,
   decodeMediaApprovalReadResponse,
@@ -271,6 +276,11 @@ import {
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -301,6 +311,7 @@ import {
   createClientSync,
 } from "@openbot/team-client/client-sync";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
+import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
 import {
   RemoteDirectoryError,
   RemoteTeamDirectoryClient,
@@ -501,6 +512,7 @@ export interface WebWorkspaceRuntime {
     replyToMessageId?: string | null,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ): Promise<string>;
   stop(agentId: string, turnId: string): Promise<void>;
   setTyping(agentId: string | null, typing: boolean): void;
@@ -522,6 +534,8 @@ export interface WebWorkspaceRuntime {
   sharedFile(path: string): Promise<WebFile>;
   workspaceFile(agentId: string, path: string, options?: { exactPath?: boolean }): Promise<WebFile>;
   workspaceDirectory(agentId: string, path: string): Promise<WorkspaceDirectory>;
+  readSpreadsheetCell(input: SpreadsheetCellInput): Promise<SpreadsheetCellValue>;
+  editSpreadsheetCell(input: EditSpreadsheetCellInput): Promise<void>;
   listHiddenAgents?: () => Promise<HiddenAgentsSnapshot>;
   setAgentHidden?: (input: SetAgentHiddenInput) => Promise<HiddenAgentsSnapshot>;
   listAgentColors?: () => Promise<AgentColors>;
@@ -535,6 +549,7 @@ export interface WebWorkspaceRuntime {
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
+  followUpRequest?: (hostId: string) => TeamApiRequest | undefined;
   notificationSettings?: (hostId: string) => Promise<WebHostNotificationSettings>;
   setHostAgentNotificationLevel?: (
     hostId: string,
@@ -1895,25 +1910,40 @@ export function createWebWorkspaceRuntime(
       if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
       return hosts.agentPicture(hostId, agentId, source);
     },
-    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId) {
+    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId, spoken) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (
+        capabilities.includes("agent-meet-v1") &&
+        meetCommand({ text, attachmentDraftIds, replyToMessageId, voiceRecordingDraftId }) &&
+        !meetActionSupported(text, (capability) => capabilities.includes(capability))
+      )
+        throw new Error(currentText().t("status.agent.meetDisabled"));
       if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
         throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
-      const result = voiceRecordingDraftId
-        ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      const spokenRoute = spoken === true && capabilities.includes(SPOKEN_MESSAGE_CAPABILITY);
+      const result = spokenRoute
+        ? await request("POST", SPOKEN_MESSAGE_ROUTES.send, {
             agentId: id,
             text,
-            voiceRecordingDraftId,
             timezone,
+            ...(voiceRecordingDraftId ? { voiceRecordingDraftId } : {}),
             ...(clientMessageId ? { clientMessageId } : {}),
           })
-        : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
-            text,
-            attachmentDraftIds,
-            replyToMessageId,
-            timezone,
-            ...(clientMessageId ? { clientMessageId } : {}),
-          });
+        : voiceRecordingDraftId
+          ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+              agentId: id,
+              text,
+              voiceRecordingDraftId,
+              timezone,
+              ...(clientMessageId ? { clientMessageId } : {}),
+            })
+          : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
+              text,
+              attachmentDraftIds,
+              replyToMessageId,
+              timezone,
+              ...(clientMessageId ? { clientMessageId } : {}),
+            });
       if (!isQueuedMessageReceipt(result)) throw new Error(currentText().t("webClient.error.sendUnconfirmed"));
       removeCompletedDrafts(
         voiceRecordingDraftId ? [...attachmentDraftIds, voiceRecordingDraftId] : attachmentDraftIds,
@@ -2023,6 +2053,29 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("error.team.workspaceDirectoryUnsupported"));
       return decodeWorkspaceDirectory(await request("POST", WORKSPACE_DIRECTORY_ROUTES.list, { agentId, path }));
     },
+    async readSpreadsheetCell(input) {
+      if (!capabilities.includes(SPREADSHEET_CELLS_CAPABILITY))
+        throw new Error(currentText().t("error.team.spreadsheetCellsUnsupported"));
+      return decodeSpreadsheetCellValue(
+        await request("POST", SPREADSHEET_CELLS_ROUTES.read, {
+          file: input.file,
+          sheet: input.sheet,
+          row: input.row,
+          column: input.column,
+        }),
+      );
+    },
+    async editSpreadsheetCell(input) {
+      if (!capabilities.includes(SPREADSHEET_CELLS_CAPABILITY))
+        throw new Error(currentText().t("error.team.spreadsheetCellsUnsupported"));
+      await request("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+        file: input.file,
+        sheet: input.sheet,
+        row: input.row,
+        column: input.column,
+        input: input.input,
+      });
+    },
     listHiddenAgents: async () =>
       syncedRead((state) => state.hiddenAgents()) ??
       runTeamEffect(listHiddenAgents(teamApi).pipe(Effect.mapError((error) => error.cause))),
@@ -2067,6 +2120,10 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY))
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setAgentNotificationLevel(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    followUpRequest(hostId) {
+      if (hostId !== lockedHostId) return hosts?.followUpRequest(hostId);
+      return capabilities.includes(FOLLOW_UPS_CAPABILITY) ? teamApi : undefined;
     },
     async notificationSettings(hostId) {
       if (hostId !== lockedHostId) {

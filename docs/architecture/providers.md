@@ -384,12 +384,30 @@ the latest context reset, with the side-question transcript budget. The prompt h
 essential memory and as many searchable memories as fit 12,000 characters: first those that share
 the most words with the reviewed conversation, then the newest. It states how many are not shown,
 so a review stays the same size at any memory limit. Chat and memory text pass through
-the secret redaction before the prompt is made. The model answers `add`, `update` and `forget`
-operations as JSON. `AgentMemories.applyReview` commits them as one turn through the checks of the
-memory tools: the memory limit, the essential budget, duplicates and the user's selections. A
-review does not change a memory that the user wrote or whose inclusion the user chose, a memory
-whose text changed after the review read it, or a memory whose text the redaction changed. A memory
-clear during the review drops all of its changes.
+the secret redaction before the prompt is made. The model answers `add`, `update`, `forget` and
+`archive` operations as JSON. `AgentMemories.applyReview` archives first, then commits the others as
+one turn through the checks of the memory tools: the memory limit, the essential budget, duplicates
+and the user's selections. A review does not change a memory that the user wrote or whose inclusion
+the user chose, a memory whose text changed after the review read it, or a memory whose text the
+redaction changed. A memory clear during the review drops all of its changes.
+
+### Memory archive
+
+An agent memory is active or archived (`projection_agent_memories.archived_at`, migration 85). The
+memory limit counts only active memories, and the agent, the review prompt and the Memories list see
+only them. When a new memory would pass the limit, `AgentMemoryStore` first moves the least recently
+used memory to the archive: the oldest of `updated_at` and `last_used_at`, only from the memories
+that the agent saved itself, that are not essential and whose inclusion the user did not choose. When
+no memory can move, the save is refused as before. `search_memories` and site memories set
+`last_used_at` at most once a day. When `search_memories` finds fewer active matches than it can
+return, it also searches the archive, and restores each archived match. A save with the text of an
+archived memory restores that memory. Archive and restore are `agent-memory.archived` and
+`agent-memory.restored` events. Archiving keeps the memory's inclusion; a restore makes an essential
+memory searchable only when the essential budget is full. The archive has no size limit. Clearing the
+memories also deletes the archive, a duplicated agent gets a copy of it, and an instance transfer and
+a data export include it. The user archives, restores and deletes archived
+memories in Memories; a joined server serves this with `agent-memory-archive-v1`. Chat memory-change
+lines do not show archive changes, because released clients refuse an unknown action.
 
 Only one review runs at a time, and only when a profile-client slot stays free for the user. A
 review that cannot start waits, and starts when the running review ends or at the next turn. A
@@ -531,6 +549,20 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   default) with no activity. That unload ends the thread's unified exec processes and its MCP servers.
   An agent delete sends `thread/archive` after the unsubscribe: Codex ends the thread before it answers,
   so Windows can remove the workspace (#6266).
+- Codex keeps the commands of a turn after `turn/interrupt`. So the Stop of a chat turn (`AgentService.interrupt`:
+  the Stop button, and a stop from a routine, channel or chat app) and "Stop all agents" also end the commands
+  that the stopped turn started, and those of the subagent turns that this Stop interrupted
+  (`CodexAppServerClient.stopTurnCommands`). When only subagents still work after the turn, the Stop ends the
+  commands of each subagent turn that it interrupts. A subagent turn that an earlier stop interrupted keeps its
+  commands. When a command returns control to Codex, only the command wait logic can stop it.
+  This keeps independent background commands running, even in the same turn.
+  For the other commands, OpenBot matches the thread's background terminals to the turn's
+  `commandExecution` items by item ID or process ID, sends `thread/backgroundTerminals/terminate` for each, and
+  lists them again. A command that the turn starts after the Stop ends too. Commands of earlier turns, such as
+  a server, keep running. The step runs in the background for up to 5 s and only logs a failure. A stop by another
+  agent (`interrupt_agent`) ends the commands of the turn that it stopped, on that turn's own thread, and only after
+  the stop is allowed (#33406). A task Stop and the welcome skip do not use it; closing a task is a separate path
+  (#25650) (#32760).
 - The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
   list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
@@ -650,6 +682,13 @@ found no release for a provider that is not installed, `Download` and `Retry` lo
 with the blocklist, for up to 10 seconds, before they use the pinned version. A vendor can remove an old build, as
 Cognition did for Devin CLI 3000.11.234 (#13549), so the pin alone can be a dead link.
 
+Gemini (`antigravity`) does not update automatically from upstream GitHub releases, and OpenBot
+does not show unsolicited update toasts for it. A newer upstream release stays available for manual
+update in Settings > Providers. On each update check, OpenBot also reads `native-runtime.lock.json`
+from `openbot-hub/openbot` `main`; when the pinned `antigravity` version in the lock advances (on
+`main` or in the bundled lock), OpenBot automatically updates managed Gemini installs to that
+pinned version, and first-time Gemini downloads install that pinned version.
+
 Every upstream download is checked against its source's own hash: the GitHub asset `digest` for
 Codex, Pi, Kimi, GitHub Copilot, Mistral and Gemini, the manifest `checksum` for Muse, the manifest `sha256` for Devin, and npm `dist.integrity` for Claude, OpenCode and Cline. x.ai and the ACP registry publish no hash,
 so a Grok or Cursor release is trusted on TLS alone. A Cursor release must use
@@ -715,7 +754,7 @@ managed copy is not downloaded, and the user did not choose "Use installed versi
 again at each provider status and each change to the agent list, so a server's first ChatGPT agent
 starts the download without a restart. An explicit
 `OPENBOT_CODEX_PATH` is never `incomplete`. The download replaces the CLI as Download in Settings
-does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-update-busy`) checks
+does. `bun run test:server-incomplete-codex` (`test:provider-update-busy` also runs it) checks
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
 
@@ -734,8 +773,8 @@ and a rename, so it does not rename a folder whose program runs, and the provide
 restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
 copy gets one repair attempt per run, so a file that an antivirus program removes again does not
 start a download loop; Settings then shows the copy as ready, or the download error and Retry when
-the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
-runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair`
+(`test:provider-update-busy` also runs it) checks the repair, the folder that stays, the restart and
 the limit.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
@@ -1302,7 +1341,13 @@ a Reconnect does not sign the account out. A relayed sign-in from the desktop ap
 on this computer is not from another device: its Team API session is a password session of the
 owner, which only that app can open. The owner's other devices connect through Signal and stay
 refused. The sign-in runs as a Connect on this computer, the CLI opens the page here, and the relay
-ends with no page (#11677). The Windows test of 1.5.4 confirmed this. A valid saved Google token answers `authenticate` with no browser page.
+ends with no page (#11677). The Windows test of 1.5.4 confirmed this. With 1.5.32 that page stays
+black: it dials its WebSocket on its own port, and OpenBot cannot add `useWebSocket=false` to an
+address it never sees. ACP sign-in opens it through `osappopen`, by the full path
+`%SYSTEMROOT%\System32\rundll32.exe`, and refuses an SSH session (#32402). So on a Windows computer
+the desktop app's Connect, Add account and Sign in again for Gemini start Log in with code
+(`browserSignInOnThisComputer`), and the code entries that would repeat them are hidden. A valid
+saved Google token answers `authenticate` with no browser page.
 So a Reconnect of a connected Google sign-in, with no saved key, first calls ACP `logout`, which
 `initialize` advertises in `agentCapabilities.auth.logout`. `logout` deletes `antigravity-oauth-token`
 and `cache/acp-auth-state.json` only: it does not revoke the token at Google, and a copy of the old
@@ -1519,6 +1564,15 @@ user's permissions. `cursorStatePaths` lets it write `~/.cursor` and protects th
 hooks, rules, MCP and permission files there and in the CLI config folder, and the
 `.workspace-trusted` and `mcp-approvals.json` files in each folder in `projects`. Migration 24 adds
 `cursor` to `projection_provider_sessions`.
+
+Since 2026.12.14 the CLI refuses `session/new`, `session/load` and `session/resume` in a folder that
+it does not trust. `--trust` trusts only the folder that the process starts in, and a confined
+process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
+the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
+`<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder. The
+model list and private prompts use an empty temporary folder (`cursorDiscoveryFolder`) that gets
+the same marker, so OpenBot never trusts the folder that it runs in. The agent already works in its
+folder, and earlier CLIs trusted every folder.
 
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
@@ -2125,6 +2179,17 @@ reading of a full window also keeps the model out of the backup order of other a
 the try, also while the usage is read again; a missing reading alone does not. The state stays in memory, so after a restart the first return reads the usage
 again and counts the restart as the start of a first 10 minute hold. The holds of the gate also stay
 in memory: after a restart, held work runs once on the limited model before the limit holds it again.
+
+A backup that a usage limit holds (a plan limit, or a provider error with `usageLimit`) is not
+skipped for the full reset time that the provider stated, because that time can be too late (#31623).
+When an agent leaves its model and such a backup comes first in the order,
+`UsageLimitGate.mayTrial` lets the agent move to it for one try. A try comes at least 5 minutes after
+the last request on that provider account and model, for all agents together, and only a real move
+(`AgentService.#followUsageLimit`) takes it (`trialStarted`). In an account pool, a held member gets
+the try only when no other member is ready. A try that works ends the hold through
+`UsageLimitGate.completed`. A try that fails adds no `ModelRecovery` strike and keeps the hold end;
+the agent goes on down the backup order. A spent balance, a refused sign-in, a model that the
+provider does not offer, a missing license and a usage reading of a full window get no try.
 
 A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
