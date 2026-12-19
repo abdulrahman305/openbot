@@ -398,9 +398,7 @@ async function checkDeletedPreviews() {
   await send("STEP:fail-preview after a quiet routine");
   const routineTask = agents.listTasks(agentId).tasks.find((task) => task.routineId === routine.id);
   assert.ok(routineTask);
-  const quietMarker = agents
-    .readTask(agentId, routineTask.id)
-    .messages.some((item) => item.text === "[[no-update]]");
+  const quietMarker = agents.readTask(agentId, routineTask.id).messages.some((item) => item.text === "[[no-update]]");
   const after = await runCauseEffect(agents.readConversation(agentId));
   const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
   assert.ok(recent && quietMarker);
