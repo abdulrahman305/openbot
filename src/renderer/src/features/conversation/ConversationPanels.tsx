@@ -17,7 +17,7 @@ import {
   type BrowserPageMenu,
   type CoverBrowserPage,
 } from "@openbot/ui/features/browser/browser-page-cover";
-import { BROWSER_NEW_TAB_URL, browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
+import { browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import { AgentSettingsUnavailable } from "@openbot/ui/features/conversation/AgentSettingsUnavailable";
 import { MeetTranscriptPanel } from "@openbot/ui/features/conversation/MeetTranscript";
 import {
@@ -60,6 +60,7 @@ import { closeBrowserTabsInOrder, moveBrowserTab, orderedBrowserTabs } from "../
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
+import { agentBrowserNewTabUrl } from "../qenex-seats/qenex-seat-browser";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverCanAdminister, serverCanManageMcp, serverSupportsCapability } from "../servers/server-capabilities";
 import { MeetModelSetting } from "../settings/MeetModelSetting";
@@ -1026,7 +1027,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
         setActiveRightPanel("browser-expanded");
       }}
       onCloseTab={(tabId) => void closeBrowserTab(tabId)}
-      onNewTab={() => void openBrowserAddress(BROWSER_NEW_TAB_URL, true)}
+      onNewTab={() => void openBrowserAddress(agentBrowserNewTabUrl(props.agent), true)}
       pageShown={pageTabsShown() && browserTabs().length > 0 && !browserWindowShown()}
     >
       <BrowserFullViewAdapter
@@ -1259,7 +1260,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             windows={paneWindows()}
             onNewBrowserTab={() => {
               openSidePanelPane("browser");
-              void openBrowserAddress(BROWSER_NEW_TAB_URL, true);
+              void openBrowserAddress(agentBrowserNewTabUrl(props.agent), true);
             }}
           />
         </BrowserPageCover>

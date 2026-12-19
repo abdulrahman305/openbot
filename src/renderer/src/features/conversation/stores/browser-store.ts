@@ -5,7 +5,7 @@ import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-prot
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import type { AgentProfile } from "@openbot/ui/data";
-import { BROWSER_NEW_TAB_URL, browserAddressUrl } from "@openbot/ui/features/browser/browser-suggestions";
+import { browserAddressUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
@@ -17,6 +17,7 @@ import {
   browserControlForTab as sharedBrowserControlForTab,
 } from "../../browser/browser-window-model";
 import { answerLocationRequest } from "../../browser/device-location";
+import { agentBrowserNewTabUrl } from "../../qenex-seats/qenex-seat-browser";
 import { serverSupportsCapability } from "../../servers/server-capabilities";
 import { conversationPort } from "../conversation-port";
 import { conversationRuntime } from "../conversation-runtime";
@@ -874,7 +875,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
 
   async function openBrowserTeach(threadId?: string) {
     if (!canTeachBrowserTask() || teach()) return;
-    const tab = activeBrowserTab() ?? (await openBrowserAddress(BROWSER_NEW_TAB_URL, true));
+    const tab = activeBrowserTab() ?? (await openBrowserAddress(agentBrowserNewTabUrl(deps.props.agent), true));
     if (!tab || closingBrowserTabIds.has(tab.id)) return;
     deps.panels.reattachBrowserWindow();
     setTeach({ phase: "ready", pending: false, threadId, agentId: deps.props.agent?.id });

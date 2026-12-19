@@ -1,6 +1,6 @@
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { classifyFailure } from "@openbot/telemetry";
-import { BROWSER_NEW_TAB_URL, browserAddressUrl } from "@openbot/ui/features/browser/browser-suggestions";
+import { browserAddressUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import { currentText } from "@openbot/ui/text";
 import { createMemo, Show } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -8,6 +8,7 @@ import { usePlatform } from "../../platform";
 import { useAgents } from "../agents/agents-context";
 import { desktopTabProfilesReader, followBrowserTabSession } from "../conversation/browser-full-view-controls";
 import { useConversationController } from "../conversation/conversation-controller-context";
+import { agentBrowserNewTabUrl } from "../qenex-seats/qenex-seat-browser";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useBrowserTabs } from "./browser-context";
@@ -101,7 +102,11 @@ function ServerBrowserWindowRelay() {
         closeBrowserTabsInOrder(serverId(), tabs(), tabIds, (tabId) => {
           browserTabs.closeBrowserTab(tabId).catch(failed(currentText().t("browser.error.closeTab")));
         }),
-      newTab: (afterId) => void openTab(BROWSER_NEW_TAB_URL, afterId === undefined ? {} : { afterId }),
+      newTab: (afterId) => {
+        const ownerAgentId = newTabOwner()?.ownerAgentId;
+        const agent = ownerAgentId ? agentList().find((entry) => entry.id === ownerAgentId) : activeAgent();
+        void openTab(agentBrowserNewTabUrl(agent), afterId === undefined ? {} : { afterId });
+      },
       duplicate: (tabId) => {
         const tab = listed(tabId);
         if (tab) void openTab(tab.url, { afterId: tab.id });

@@ -51,6 +51,8 @@ import { createShortcut, insideOverlay } from "../../keyboard-shortcut-preferenc
 import { holdNativeBrowserPage, reserveNativeBrowserPageInset } from "../../native-browser-page";
 import { createScopeGuard } from "../../scope-lifetime";
 import { openEmailLink } from "../email/email-link-requests";
+import { seatIdForAgent } from "../qenex-seats/qenex-seat-agents";
+import { agentBrowserNewTabUrl, isQenexSeatDesktopUrl } from "../qenex-seats/qenex-seat-browser";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { followDictatedChannelReply } from "../speech/speech-replies";
@@ -706,6 +708,14 @@ export function createConversationViewScope(props: ConversationProps) {
   } = browser;
   function showBrowserPanel() {
     setActiveRightPanel("browser");
+    const seat = seatIdForAgent(props.agent);
+    if (seat) {
+      const desktop = browserTabs().find((tab) => isQenexSeatDesktopUrl(seat, tab.url));
+      if (desktop) {
+        if (activeBrowserTab()?.id !== desktop.id) activateBrowserTab(desktop.id);
+      } else void openBrowserAddress(agentBrowserNewTabUrl(props.agent), true);
+      return;
+    }
     if (browserTabs().length === 0) void openBrowserAddress();
   }
   const sidePanelPaneActions: { [Pane in SidePanelPane]?: { open?: () => void; release?: () => void } } = {
@@ -2672,7 +2682,7 @@ export function createConversationViewScope(props: ConversationProps) {
         setYieldedBrowserTab(null);
         return;
       }
-      setBrowserAddress(tabUrl ?? "https://www.google.com");
+      setBrowserAddress(tabUrl ?? agentBrowserNewTabUrl(props.agent));
       const wanted = screenOpen && tabId ? `${agentId ?? ""}\n${tabId}` : null;
       if (wanted !== requestedBrowserTab) answeredForeignTabs = new Set();
       requestedBrowserTab = wanted;

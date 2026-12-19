@@ -21,3 +21,5 @@
 
 - A QENEX seat desktop now opens in the browser profile of its agent. Before, it opened in the
   shared browser profile.
+- When a QENEX seat agent opens the browser or a new tab, the browser opens the agent's seat
+  desktop.

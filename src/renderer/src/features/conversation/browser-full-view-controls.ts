@@ -1,7 +1,6 @@
 import type { BrowserTab, ServerSummary } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_PROXIES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-proxies-v1";
-import { BROWSER_NEW_TAB_URL } from "@openbot/ui/features/browser/browser-suggestions";
 import { createEffect, createMemo, untrack } from "solid-js";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
 import {
@@ -14,6 +13,7 @@ import {
   takeClosedBrowserTab,
 } from "../browser/browser-tab-session";
 import { browserTabProfilesSource, createBrowserTabProfiles } from "../browser/stores/browser-tab-profiles";
+import { agentBrowserNewTabUrl } from "../qenex-seats/qenex-seat-browser";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { useConversationViewScope } from "./conversation-scope";
 
@@ -90,7 +90,7 @@ export function createBrowserFullViewControls() {
     profileForTab,
     activateTab,
     closeTabs,
-    newTab: (afterId?: string) => openTab(BROWSER_NEW_TAB_URL, afterId === undefined ? {} : { afterId }),
+    newTab: (afterId?: string) => openTab(agentBrowserNewTabUrl(props.agent), afterId === undefined ? {} : { afterId }),
     duplicateTab: (tabId: string) => {
       const tab = tabs().find((entry) => entry.id === tabId);
       if (tab) void openTab(tab.url, { afterId: tab.id });
