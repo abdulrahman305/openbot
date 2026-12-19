@@ -208,7 +208,12 @@ export function ConversationHeader() {
       <Show when={seat()}>
         {(seatId) => (
           <Show when={seatDesktopOpen()}>
-            <QenexSeatChatOverlay seat={seatId()} onClose={() => setSeatDesktopOpen(false)} />
+            <QenexSeatChatOverlay
+              seat={seatId()}
+              agentId={props.agent?.id ?? null}
+              threadId={props.agent?.threadId ?? null}
+              onClose={() => setSeatDesktopOpen(false)}
+            />
           </Show>
         )}
       </Show>

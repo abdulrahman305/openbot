@@ -16,3 +16,8 @@
 - Add a QENEX IDE button to the terminal pane. It starts `qenex-ide` in the agent
   workspace.
 - Custom ACP agents can now read and write workspace files and run commands through OpenBot.
+
+### Fixed
+
+- A QENEX seat desktop now opens in the browser profile of its agent. Before, it opened in the
+  shared browser profile.

@@ -48,6 +48,8 @@ const SEAT_LABELS: Record<QenexSeatId, string> = {
 
 export interface QenexSeatChatOverlayProps {
   seat: QenexSeatId;
+  agentId?: string | null;
+  threadId?: string | null;
   onClose: () => void;
 }
 
@@ -99,7 +101,12 @@ export function QenexSeatChatOverlay(props: QenexSeatChatOverlayProps) {
 
   async function openDesktop(): Promise<void> {
     try {
-      await browserPort().browser.open({ url: seatUrl(), focus: true });
+      await browserPort().browser.open({
+        url: seatUrl(),
+        ownerAgentId: props.agentId ?? null,
+        ownerThreadId: props.threadId ?? null,
+        focus: true,
+      });
       props.onClose();
       return;
     } catch {
