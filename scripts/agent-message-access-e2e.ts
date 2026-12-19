@@ -384,24 +384,26 @@ async function checkDeletedPreviews() {
   assert.ok(attempts[0] && attempts[1]?.status === "failed" && preview()?.preview === repeat);
   await remove(attempts[0].id);
   pass("A repeated request that failed keeps its preview", preview()?.preview === repeat);
-  const routine = agents.createRoutine(
-    {
-      agentId,
-      name: "Check for updates",
-      instruction: "STEP:quiet-preview",
-      active: false,
-      timezone: "UTC",
-      schedule: { kind: "daily", time: "09:00" },
-    },
-    { legacyChat: true },
-  );
+  const routine = agents.createRoutine({
+    agentId,
+    name: "Check for updates",
+    instruction: "STEP:quiet-preview",
+    active: false,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  });
   const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
   assert.ok(run.deliveryId);
   await idle(agentId);
   await send("STEP:fail-preview after a quiet routine");
+  const routineTask = agents.listTasks(agentId).tasks.find((task) => task.routineId === routine.id);
+  assert.ok(routineTask);
+  const quietMarker = agents
+    .readTask(agentId, routineTask.id)
+    .messages.some((item) => item.text === "[[no-update]]");
   const after = await runCauseEffect(agents.readConversation(agentId));
   const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
-  assert.ok(recent && after.messages.some((item) => item.text === "[[no-update]]"));
+  assert.ok(recent && quietMarker);
   await remove(recent.id);
   pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
 }
