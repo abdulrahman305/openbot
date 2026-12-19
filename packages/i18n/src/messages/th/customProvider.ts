@@ -121,6 +121,8 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "โมเดลในเครื่องที่ 127.0.0.1:11434",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "โมเดลในเครื่องที่ 127.0.0.1:1234",
+  "customProvider.preset.geniex": "GenieX NPU",
+  "customProvider.preset.geniexDescription": "โมเดล Snapdragon Hexagon NPU ในเครื่องที่ 127.0.0.1:18181",
   "customProvider.preset.openaiCompatible": "ปลายทางที่เข้ากันได้กับ OpenAI",
   "customProvider.preset.openaiCompatibleDescription": "เซิร์ฟเวอร์ใดก็ได้ที่มี OpenAI chat API",
   "customProvider.preset.acp": "เอเจนต์ ACP ที่กำหนดเอง",

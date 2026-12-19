@@ -133,6 +133,8 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "位於 127.0.0.1:11434 的本機模型。",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "位於 127.0.0.1:1234 的本機模型。",
+  "customProvider.preset.geniex": "GenieX NPU",
+  "customProvider.preset.geniexDescription": "位於 127.0.0.1:18181 的本機 Snapdragon Hexagon NPU 模型。",
   "customProvider.preset.openaiCompatible": "相容 OpenAI 的接入端點",
   "customProvider.preset.openaiCompatibleDescription": "凡是帶有 OpenAI 聊天 API 的伺服器都可以。",
   "customProvider.preset.acp": "自定義 ACP 智慧體",

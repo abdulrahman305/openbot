@@ -145,6 +145,8 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "Lokalne modele pod adresem 127.0.0.1:11434.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "Lokalne modele pod adresem 127.0.0.1:1234.",
+  "customProvider.preset.geniex": "GenieX NPU",
+  "customProvider.preset.geniexDescription": "Lokalne modele Snapdragon Hexagon NPU pod 127.0.0.1:18181.",
   "customProvider.preset.openaiCompatible": "Endpoint zgodny z OpenAI",
   "customProvider.preset.openaiCompatibleDescription": "Dowolny serwer z API czatu OpenAI.",
   "customProvider.preset.acp": "Własny agent ACP",

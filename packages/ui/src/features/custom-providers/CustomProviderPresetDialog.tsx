@@ -3,6 +3,7 @@ import {
   Bot,
   Button,
   ChevronRight,
+  Cpu,
   Dialog,
   Globe2,
   HardDrive,
@@ -19,7 +20,7 @@ import type { CustomProviderPresetId, LocalServerProbe } from "./custom-provider
 
 interface CustomProviderPresetDialogProps {
   open: boolean;
-  probes?: Partial<Record<"ollama" | "lmstudio", LocalServerProbe>>;
+  probes?: Partial<Record<"ollama" | "lmstudio" | "geniex", LocalServerProbe>>;
   onChoose: (preset: CustomProviderPresetId) => void;
   onCancel: () => void;
 }
@@ -101,6 +102,12 @@ export function CustomProviderPresetDialog(props: CustomProviderPresetDialogProp
       description: () => t("customProvider.preset.lmstudioDescription"),
     },
     {
+      id: "geniex",
+      icon: () => <Cpu />,
+      title: () => t("customProvider.preset.geniex"),
+      description: () => t("customProvider.preset.geniexDescription"),
+    },
+    {
       id: "openai-compatible",
       icon: () => <Globe2 />,
       title: () => t("customProvider.preset.openaiCompatible"),
@@ -118,7 +125,7 @@ export function CustomProviderPresetDialog(props: CustomProviderPresetDialogProp
   ];
 
   const probe = (id: CustomProviderPresetId): LocalServerProbe | undefined =>
-    id === "ollama" || id === "lmstudio" ? props.probes?.[id] : undefined;
+    id === "ollama" || id === "lmstudio" || id === "geniex" ? props.probes?.[id] : undefined;
 
   return (
     <Dialog.Root open={props.open} onOpenChange={(open) => !open && props.onCancel()}>

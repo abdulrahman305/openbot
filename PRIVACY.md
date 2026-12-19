@@ -3067,7 +3067,8 @@ computer: OpenBot does not show them to team members.
 When Server settings shows the Providers section of this computer, and once on the onboarding
 provider step, OpenBot looks
 for model servers on this computer. It sends `GET <address>/models` to
-`http://127.0.0.1:11434/v1` (Ollama), `http://127.0.0.1:1234/v1` (LM Studio), and each address you
+`http://127.0.0.1:11434/v1` (Ollama), `http://127.0.0.1:1234/v1` (LM Studio),
+`http://127.0.0.1:18181/v1` (Qualcomm GenieX), and each address you
 add under Local detection. These requests
 contain no key, header, conversation or file data, and OpenBot does not follow a redirect. A found
 server is only listed; OpenBot saves nothing until you select Add.

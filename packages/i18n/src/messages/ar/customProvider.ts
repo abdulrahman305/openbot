@@ -152,6 +152,8 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "نماذج محلية على 127.0.0.1:11434.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "نماذج محلية على 127.0.0.1:1234.",
+  "customProvider.preset.geniex": "GenieX NPU",
+  "customProvider.preset.geniexDescription": "نماذج Snapdragon Hexagon NPU محلية على 127.0.0.1:18181.",
   "customProvider.preset.openaiCompatible": "نقطة نهاية متوافقة مع OpenAI",
   "customProvider.preset.openaiCompatibleDescription": "أي خادم يوفّر OpenAI chat API.",
   "customProvider.preset.acp": "وكيل ACP مخصص",

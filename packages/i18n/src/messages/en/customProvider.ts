@@ -133,6 +133,8 @@ export const messages = defineMessages("customProvider", {
   "customProvider.preset.ollamaDescription": "Local models at 127.0.0.1:11434.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "Local models at 127.0.0.1:1234.",
+  "customProvider.preset.geniex": "GenieX NPU",
+  "customProvider.preset.geniexDescription": "Local Snapdragon Hexagon NPU models at 127.0.0.1:18181.",
   "customProvider.preset.openaiCompatible": "OpenAI-compatible endpoint",
   "customProvider.preset.openaiCompatibleDescription": "Any server that has the OpenAI chat API.",
   "customProvider.preset.acp": "Custom ACP agent",

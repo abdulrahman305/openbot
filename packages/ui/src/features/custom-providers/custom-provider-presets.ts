@@ -1,7 +1,7 @@
 import { DEFAULT_MODEL_SERVERS, type DefaultModelServerId, detectedModelServerKey } from "@openbot/contracts/ipc";
 import type { DetectedProvider, ProviderDetection } from "./detected-providers";
 
-export type CustomProviderPresetId = "ollama" | "lmstudio" | "openai-compatible" | "acp";
+export type CustomProviderPresetId = "ollama" | "lmstudio" | "geniex" | "openai-compatible" | "acp";
 
 export type LocalServerProbe = { status: "checking" } | { status: "running"; models: number };
 
@@ -14,7 +14,7 @@ export function localServerProbes(
   detection: ProviderDetection | undefined,
 ): Partial<Record<DefaultModelServerId, LocalServerProbe>> {
   const probes: Partial<Record<DefaultModelServerId, LocalServerProbe>> = {};
-  for (const id of ["ollama", "lmstudio"] as const) {
+  for (const id of ["ollama", "lmstudio", "geniex"] as const) {
     const found = foundServer(detection, id);
     if (found?.kind === "models") probes[id] = { status: "running", models: found.models.length };
     else if (detection?.scanning) probes[id] = { status: "checking" };
