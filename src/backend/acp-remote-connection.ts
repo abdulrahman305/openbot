@@ -20,14 +20,14 @@ export interface RemoteAcpConnectionOptions {
   client(): Client;
 }
 
-export function acpWebSocketUrl(url: string): string {
+function acpWebSocketUrl(url: string): string {
   const parsed = new URL(url);
   if (parsed.protocol === "http:") parsed.protocol = "ws:";
   else if (parsed.protocol === "https:") parsed.protocol = "wss:";
   return parsed.toString();
 }
 
-export function acpWebSocketHeaders(apiKey: string | null): Record<string, string> {
+function acpWebSocketHeaders(apiKey: string | null): Record<string, string> {
   return apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 }
 

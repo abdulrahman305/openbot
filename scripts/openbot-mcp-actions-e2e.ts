@@ -18,7 +18,7 @@ export function mcpTables(sharedRoot: string) {
     supervisor: new AgentDatabaseSupervisor({
       spawnHost() {
         const child = spawn(
-          "node",
+          process.execPath,
           [resolve(import.meta.dirname, "../src/backend/agent-data/agent-database-host.ts")],
           { stdio: ["pipe", "pipe", "inherit"] },
         );
