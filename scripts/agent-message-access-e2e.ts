@@ -13,6 +13,7 @@ import {
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-message-access-e2e");
@@ -87,7 +88,10 @@ const answer = (message) => {
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
       if (step === "mcp-wait") return;
       if (step === "mcp-redact") return finish(params.threadId, turnId, "Result: mcp-test-private-value");
-      if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
+      if (step === "quiet-preview") {
+        appendFileSync(LOG, JSON.stringify({ event: "quiet-preview", text: "[[no-update]]" }) + "\\n");
+        return finish(params.threadId, turnId, "[[no-update]]");
+      }
       if (step === "fail-preview") {
         return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
       }
@@ -394,11 +398,25 @@ async function checkDeletedPreviews() {
   });
   const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
   assert.ok(run.deliveryId);
-  await idle(agentId);
+  await waitFor("the quiet routine run to finish", () => {
+    const status = mailbox.getDelivery(run.deliveryId ?? "")?.delivery.status;
+    return status && !["queued", "starting", "running"].includes(status) ? status : null;
+  });
+  const quietMarker = await waitFor("the quiet routine marker", () => {
+    try {
+      // Quiet markers are intentionally stripped from the routine thread; verify the provider produced it.
+      return completeLines(readFileSync(fakeLog, "utf8"))
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+        .some((entry) => isRecord(entry) && entry.event === "quiet-preview" && entry.text === "[[no-update]]");
+    } catch {
+      return false;
+    }
+  });
   await send("STEP:fail-preview after a quiet routine");
   const after = await runCauseEffect(agents.readConversation(agentId));
   const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
-  assert.ok(recent && after.messages.some((item) => item.text === "[[no-update]]"));
+  assert.ok(recent && quietMarker);
   await remove(recent.id);
   pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
 }

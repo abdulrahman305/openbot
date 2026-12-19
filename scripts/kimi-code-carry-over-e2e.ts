@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -121,6 +121,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 async function useKimi(version: string) {
   await writeFile(join(state, "version"), version);
+  appendFileSync(kimiExecutable, "\n");
 }
 
 await installFakeAgent(kimiExecutable, "kimi-code", { FAKE_LOG: fakeLog, FAKE_STATE: state });

@@ -108,7 +108,6 @@ import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
-import { webTerminalPort } from "./web-terminal";
 import {
   closeWebSpreadsheetPreview,
   openWebSpreadsheetPreview,
@@ -116,6 +115,7 @@ import {
   readWebSpreadsheetPreviewCell,
   renderWebSpreadsheetViewport,
 } from "./web-spreadsheet-preview";
+import { webTerminalPort } from "./web-terminal";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 

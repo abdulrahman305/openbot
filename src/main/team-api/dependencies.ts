@@ -688,7 +688,7 @@ export type TeamApiSidebarLayout = Pick<
   on: (event: "changed", listener: (layout: SidebarLayoutSnapshot) => void) => void;
   off: (event: "changed", listener: (layout: SidebarLayoutSnapshot) => void) => void;
 };
-export type TeamApiTerminal = Pick<AgentTerminals, "write" | "resize" | "read"> & {
+type TeamApiTerminal = Pick<AgentTerminals, "write" | "resize" | "read"> & {
   open: OmitThisParameter<AgentTerminals["open"]>;
 };
 export type TeamApiBrowser = Pick<

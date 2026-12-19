@@ -187,8 +187,8 @@ if (requireSignature) {
   }
   const publisherName = publisherNames[0];
   const signatureProblems = [
-    ...[...ownExecutables, resolve(resourcesPath, `cua-driver/win32/${windowsArchitecture}/cua-driver.exe`)].map((path) =>
-      signatureProblem(path, [publisherName]),
+    ...[...ownExecutables, resolve(resourcesPath, `cua-driver/win32/${windowsArchitecture}/cua-driver.exe`)].map(
+      (path) => signatureProblem(path, [publisherName]),
     ),
     ...(await nativeLibraries(appPath)).map((path) =>
       signatureProblem(path, [publisherName, ...MICROSOFT_LIBRARY_SIGNERS]),
