@@ -384,14 +384,17 @@ async function checkDeletedPreviews() {
   assert.ok(attempts[0] && attempts[1]?.status === "failed" && preview()?.preview === repeat);
   await remove(attempts[0].id);
   pass("A repeated request that failed keeps its preview", preview()?.preview === repeat);
-  const routine = agents.createRoutine({
-    agentId,
-    name: "Check for updates",
-    instruction: "STEP:quiet-preview",
-    active: false,
-    timezone: "UTC",
-    schedule: { kind: "daily", time: "09:00" },
-  });
+  const routine = agents.createRoutine(
+    {
+      agentId,
+      name: "Check for updates",
+      instruction: "STEP:quiet-preview",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+    },
+    { legacyChat: true },
+  );
   const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
   assert.ok(run.deliveryId);
   await idle(agentId);
