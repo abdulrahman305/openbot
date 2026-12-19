@@ -318,6 +318,7 @@ export interface TeamApiConnectors {
     | "statusMessages"
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
+    | "setWhatsAppFailureNotices"
     | "setWhatsAppSenderReadOnly"
     | "setWhatsAppGroupEveryMessage"
     | "whatsappAgentOverview"
