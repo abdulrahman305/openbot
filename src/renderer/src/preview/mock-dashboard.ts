@@ -2,6 +2,7 @@ import {
   applyDashboardChange,
   type DashboardCard,
   type DashboardCardBody,
+  type DashboardChange,
   type DashboardSnapshot,
   dashboardNearestSize,
   dashboardSizeFits,
@@ -12,6 +13,13 @@ const DAY_MS = 86_400_000;
 const FIRST_DAY = Date.UTC(2026, 8, 7);
 const UPDATED_AT = "2026-12-04T08:30:00.000Z";
 const weeks = Array.from({ length: 12 }, (_, index) => index);
+const fortnight = Array.from({ length: 14 }, (_, day) => `Apr ${day + 1}`);
+const revenue = {
+  kind: "stat",
+  value: "$7,800",
+  trend: [4200, 4800, 4600, 5500, 5750, 4900, 5200, 6150, 5800, 6400, 7250, 6800, 7100, 7800],
+  sparkline: { variant: "area", unit: "$", labels: fortnight },
+} satisfies DashboardCardBody;
 
 function isoDay(offset: number): string {
   return new Date(FIRST_DAY + offset * DAY_MS).toISOString().slice(0, 10);
@@ -26,12 +34,12 @@ function chart(options: readonly string[], header: string, rows: readonly string
 }
 
 const RUNS = chart(
-  ["type: line", "title: Weekly runs by agent"],
+  ["type: line", "title: Weekly runs by agent", "labels: true"],
   "week,Chief,Research,Sales Outbound",
   weeks.map((week) => `${isoDay(week * 7)},${wave(1, week, 64, 3)},${wave(2, week, 38, 6)},${wave(3, week, 30, 0.2)}`),
 );
 const SPEND = chart(
-  ["type: area", "title: Spend per week", "unit: USD"],
+  ["type: area", "title: Spend per week", "unit: USD", "target: 35 | Weekly budget"],
   "week,Spend",
   weeks.map((week) => `${isoDay(week * 7)},${wave(4, week, 18, 1.4)}`),
 );
@@ -45,7 +53,7 @@ const MONTHLY_RUNS = chart(["type: bar", "title: Runs per month", "stacked: true
 ]);
 const PROVIDER_ROWS = ["Claude,4820000", "Codex,3140000", "Gemini,960000", "Pi,410000"];
 const TOKENS = chart(
-  ["type: bar", "title: Tokens this month by provider", "horizontal: true"],
+  ["type: bar", "title: Tokens this month by provider", "horizontal: true", "labels: true"],
   "provider,Tokens",
   PROVIDER_ROWS,
 );
@@ -160,6 +168,7 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
         value: "27",
         change: { text: "4 fewer", direction: "down", tone: "bad" },
         trend: [18, 22, 31, 29, 35, 33, 31, 27],
+        sparkline: { labels: ["Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4"] },
       },
       2,
       1,
@@ -201,7 +210,7 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
       1,
       "Keep a note of new replies",
     ),
-    card("weekly-runs", "chief", "Weekly runs by agent", RUNS, 3, 2, "Chart how much each agent works"),
+    card("weekly-runs", "chief", "Weekly runs by agent", RUNS, 4, 2, "Chart how much each agent works"),
     { ...card("budget", "chief", "Budget this month", BUDGET, 1, 2), refresh: { everySeconds: 3600, failure: "exit" } },
     card("provider-tokens", "research", "Tokens by provider", TOKENS, 2, 2, "Compare token use by provider"),
     card("token-share", "chief", "Token share", SHARE, 2, 2),
@@ -263,6 +272,74 @@ export const MOCK_DASHBOARD_USAGE: DashboardSnapshot = {
   ],
 };
 
+const BALANCE = chart(["type: bar", "variant: waterfall", "title: Cash balance", "unit: USD"], "Item,Change,Balance", [
+  "Start,,1200",
+  "Sales,600,",
+  "Parts,-250,",
+  "Rent,-400,",
+  "End,,1150",
+]);
+const LATENCY = chart(
+  ["type: bar", "variant: boxplot", "title: Response time by route", "unit: ms"],
+  "Route,Min,Q1,Median,Q3,Max",
+  ["Search,82,96,124,165,221", "Cart,49,65,84,108,136", "Pay,95,124,183,217,310"],
+);
+const TEMPERATURE = chart(
+  ["type: line", "variant: band", "title: Daily temperatures", "unit: °C"],
+  "Day,Low,High,Mean",
+  ["Mon,9,17,13", "Tue,7,15,12", "Wed,10,19,15", "Thu,12,22,17", "Fri,10,20,16", "Sat,9,16,12", "Sun,11,18,14"],
+);
+const ORDERS = chart(["type: bar", "marks: bar line", "title: Orders against plan"], "Month,Orders,Plan", [
+  "Jun,42,45",
+  "Jul,51,48",
+  "Aug,53,55",
+  "Sep,62,60",
+  "Oct,76,65",
+  "Nov,72,70",
+]);
+const DELIVERY = chart(
+  [
+    "type: line",
+    "title: Deliveries with a weekend forecast",
+    "range: 70..90 | Usual",
+    "marker: Wed | New route",
+    "forecastAfter: Fri",
+  ],
+  "Day,Deliveries",
+  ["Mon,68", "Tue,72", "Wed,83", "Thu,95", "Fri,93", "Sat,80", "Sun,75"],
+);
+const INCOME = chart(["type: area", "variant: profit-loss", "title: Net income", "unit: USD"], "Month,Income", [
+  "Jun,-210",
+  "Jul,-340",
+  "Aug,0",
+  "Sep,120",
+  "Oct,245",
+  "Nov,185",
+]);
+const SUPPORT = chart(
+  ["type: line", "title: Open tickets", "curve: step", "trend: true", "brush: true"],
+  "Day,Tickets",
+  Array.from({ length: 60 }, (_, day) => `${isoDay(day)},${wave(2, day, 42, -0.5)}`),
+);
+const REQUESTS = chart(
+  ["type: bar", "variant: lollipop", "horizontal: true", "labels: true", "title: Requests by channel"],
+  "Channel,Requests",
+  ["Search,845", "Direct,513", "Partners,207", "Other,0"],
+);
+const GOALS = chart(["type: bar", "variant: rings", "title: Weekly goals"], "Team,Done,Goal", [
+  "Sales,42,50",
+  "Research,28,40",
+  "Support,24,30",
+]);
+const BY_HOUR = chart(
+  ["type: bar", "variant: radial", "title: Runs by hour"],
+  "Hour,Runs",
+  Array.from(
+    { length: 24 },
+    (_, hour) => `${String(hour).padStart(2, "0")}:00,${wave(hour, hour, 9, 0) + (hour >= 8 && hour < 18 ? 20 : 0)}`,
+  ),
+);
+
 const ALL_CHARTS: readonly [string, string, DashboardCardBody][] = [
   ["line", "chief", RUNS],
   ["area", "chief", SPEND],
@@ -277,6 +354,16 @@ const ALL_CHARTS: readonly [string, string, DashboardCardBody][] = [
   ["gauge", "chief", BUDGET],
   ["candlestick", "research", NEAR_PRICE],
   ["gantt", "chief", LAUNCH],
+  ["waterfall", "chief", BALANCE],
+  ["boxplot", "research", LATENCY],
+  ["band", "research", TEMPERATURE],
+  ["composed", "sales", ORDERS],
+  ["forecast", "sales", DELIVERY],
+  ["profit-loss", "chief", INCOME],
+  ["brush", "research", SUPPORT],
+  ["lollipop", "research", REQUESTS],
+  ["rings", "chief", GOALS],
+  ["radial", "chief", BY_HOUR],
 ];
 
 function chartTitle(body: DashboardCardBody): string {
@@ -294,6 +381,7 @@ export const MOCK_DASHBOARD_ALL_CHARTS: DashboardSnapshot = {
 
 const NUMBER_FORMS: readonly [string, string, DashboardCardBody][] = [
   ["plain", "Leads found", { kind: "stat", value: "1,240", caption: "Since Monday" }],
+  ["revenue", "Revenue", revenue],
   [
     "change",
     "Runs this week",
@@ -372,13 +460,33 @@ export const MOCK_DASHBOARD_NUMBER_FORMS: DashboardSnapshot = {
   ),
 };
 
+async function mockCardRefresh(card: DashboardCard): Promise<DashboardChange | null> {
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+  if (!card.refresh || card.refresh.failure) return null;
+  const body = card.body;
+  if (card.id === "runs-week" && body.kind === "stat") {
+    return { type: "update", cardId: card.id, patch: { body: { ...body, value: String(Number(body.value) + 1) } } };
+  }
+  return null;
+}
+
 export function createMockDashboard(
   seed: DashboardSnapshot,
   onChanged: (cards: number) => void,
-): Pick<StorageDesktopApi, "getDashboard" | "changeDashboard"> {
+): Pick<StorageDesktopApi, "getDashboard" | "changeDashboard" | "refreshDashboardCard"> {
   let dashboard = structuredClone(seed);
   return {
     getDashboard: async () => structuredClone(dashboard),
+    refreshDashboardCard: async ({ cardId }) => {
+      const card = dashboard.cards.find((item) => item.id === cardId);
+      if (!card) return { ok: false };
+      if (!card.refresh) return { ok: true, card: structuredClone(card) };
+      const change = await mockCardRefresh(card);
+      if (!change || !dashboard.cards.includes(card)) return { ok: false };
+      dashboard = applyDashboardChange(dashboard, change, new Date().toISOString());
+      onChanged(dashboard.cards.length);
+      return { ok: true };
+    },
     changeDashboard: async (action) => {
       dashboard = applyDashboardChange(dashboard, action, new Date().toISOString());
       onChanged(dashboard.cards.length);
