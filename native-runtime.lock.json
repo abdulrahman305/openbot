@@ -305,7 +305,7 @@
     }
   },
   "remoteDesktop": {
-    "recipeVersion": 19,
+    "recipeVersion": 20,
     "sunshine": {
       "sourceMode": "upstream-with-patch",
       "repository": "https://github.com/LizardByte/Sunshine.git",
@@ -321,7 +321,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-openbot.patch",
-        "sha256": "6ea8088f6590399b42eea8c14656e98b8dbfa1737e2310400c7e00c114155565"
+        "sha256": "da3b7864f302b9eaa16d24a3e67007e8af950f9998766a797d50bca5c5717638"
       },
       "overrides": [],
       "submodules": {
@@ -391,27 +391,27 @@
     "releaseArtifacts": {
       "darwin-arm64": {
         "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
-        "sha256": "995bd06aa8a73857a618bdf1515beb8070591295cc33512c1e63e3d6223544dc"
+        "sha256": "343031667859098f3fb5d9ce467ed0f580a292368f3638a634b538eaa7c1ea68"
       },
       "darwin-x64": {
         "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
-        "sha256": "b02ea1e56f7969ab4bc66384103183ba1c965c72109a9cf4fac990a5ecba4c59"
+        "sha256": "10592be34f26a194527a907788b8c65c502c34434de1cfebaae58bd6bcf8d211"
       },
       "win32-x64": {
         "asset": "remote-desktop-runtime-win32-x64.tar.gz",
-        "sha256": "48066b8c3e60c412c0df0e3a52960a902c9fde67365a02ab1e106604bce593e4"
+        "sha256": "c9ec6706f6383d15ebd0e6ebeb23a3dee028686b1757e6eeb26730ace12b167f"
       },
       "linux-x64": {
         "asset": "remote-desktop-runtime-linux-x64.tar.gz",
-        "sha256": "d00473ceb8d602f20087f041b854ad70c6776315e6626a3c7a09709425fbcfd6"
+        "sha256": "2ed4fdac982c211d05489e568246b745f16690eed9e6a2c9c4d31c3bf46da2e5"
       }
     },
     "artifactRelease": {
-      "repository": "nightly-labs/openbot",
-      "tag": "remote-desktop-runtime-bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
-      "inputDigest": "bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
+      "repository": "qenex-agents/openbot",
+      "tag": "remote-desktop-runtime-1e71fda13e472f0a20fa445306c3d0d7af3916750442a6986f156282b7f47665",
+      "inputDigest": "1e71fda13e472f0a20fa445306c3d0d7af3916750442a6986f156282b7f47665",
       "manifestAsset": "remote-desktop-runtime-manifest.json",
-      "manifestSha256": "1138f436ee2d34bde0e9ab4e8f2b73b474f52063ec1e4a19927aa5a6dc2f325c"
+      "manifestSha256": "5c8c5bcfbb8edc753103103e30e68661147e6b48b20f45a579b877e6559c402c"
     }
   },
   "bun": {

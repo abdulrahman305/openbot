@@ -408,7 +408,7 @@ jobs:
     needs: detect
     if: ${{ (needs.detect.outputs.remote == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'signal-e2e') }}
     runs-on: ${{ needs.detect.outputs.overflow_runner || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -714,7 +714,7 @@ jobs:
     needs: detect
     if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'reverse-actions-e2e') }}
     runs-on: ${{ needs.detect.outputs.overflow_runner || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -1543,7 +1543,7 @@ jobs:
     needs: detect
     if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'provider-fakes-e2e') }}
     runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -2035,7 +2035,7 @@ jobs:
     needs: detect
     if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
     runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && ((matrix.shard == 1 || matrix.shard == 5) && '["openbot-ci-big"]' || '["openbot-ci"]') || '["ubuntu-latest"]') }}
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

@@ -224,7 +224,7 @@ jobs:
           CMAKE_VERSION: 4.1.2
           CMAKE_SHA256: 3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367
         run: |
-          brew install ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
+          brew install icu4c@78 miniupnpc openssl@3 opus
           if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
           brew link --force --overwrite openssl@3
           cmake_archive="$RUNNER_TEMP/cmake-$CMAKE_VERSION.tar.gz"
@@ -567,9 +567,22 @@ jobs:
           xvfb-run -a bun run test:remote-desktop-runtime
 
       - name: Package OpenBot from the downloaded runtime
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ${{ matrix.platform == 'win32' && 'bun run package:win:verify' || matrix.platform == 'linux' && 'bun run package:linux' || 'bun run package:verify' }}
+        run: |
+          if [[ "${{ matrix.platform }}" == "win32" ]]; then
+            bun run package:win:verify
+          elif [[ "${{ matrix.platform }}" == "linux" ]]; then
+            bun run package:linux
+          else
+            bun run package
+            if [[ "${{ matrix.architecture }}" == "x64" ]]; then
+              nodePty="dist/mac/OpenBot.app/Contents/Resources/app.asar.unpacked/node_modules/@lydell/node-pty-darwin-x64"
+              codesign --force --sign - "$nodePty/pty.node" "$nodePty/spawn-helper"
+            fi
+            bun run verify:package
+          fi
 
   pin:
     name: Open runtime lock PR

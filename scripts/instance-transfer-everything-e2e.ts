@@ -637,7 +637,13 @@ try {
     ),
   );
   const sourceThreads = source.agents.readTransferHistory(writer.id);
-  pass("source has its chat and a side thread", sourceThreads.length === 2, `${sourceThreads.length} chats`);
+  pass(
+    "source has its chat, a routine thread and a side thread",
+    sourceThreads.length === 3 &&
+      sourceThreads.some((thread) => thread.routineId === routine.id) &&
+      sourceThreads.some((thread) => !thread.main && thread.routineId === null),
+    `${sourceThreads.length} chats`,
+  );
 
   const channel = await runCauseEffect(
     source.agents.channels.command(

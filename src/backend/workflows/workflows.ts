@@ -2828,7 +2828,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             detailOf(input.workflowId);
             const page = runs.page(input.workflowId, input.before, input.limit, shownStep);
             const enrichedRuns = page.runs.map((entry) => {
-              const stored = runs.run(entry.run.id);
+              const stored = runs.readRun(entry.run.id);
               const item = stored ? runItemText(stored) : undefined;
               return item ? { ...entry, run: { ...entry.run, item } } : entry;
             });
