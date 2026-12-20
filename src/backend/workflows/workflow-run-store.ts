@@ -236,6 +236,11 @@ export class WorkflowRunStore {
     return row ? strictRun(row) : null;
   }
 
+  readRun(runId: string): StoredWorkflowRun | null {
+    const row = databaseRow(this.#database.connection.prepare(`${RUN_SELECT} WHERE run_id = ?`).get(runId));
+    return row ? readableRun(row) : null;
+  }
+
   handoffSource(runId: string): WorkflowRunSource | null {
     const connection = this.#database.connection;
     const run = databaseRow(connection.prepare("SELECT source FROM workflow_runs WHERE run_id = ?").get(runId));
