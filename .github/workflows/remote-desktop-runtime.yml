@@ -224,7 +224,7 @@ jobs:
           CMAKE_VERSION: 4.1.2
           CMAKE_SHA256: 3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367
         run: |
-          brew install ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
+          brew install icu4c@78 miniupnpc openssl@3 opus
           if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
           brew link --force --overwrite openssl@3
           cmake_archive="$RUNNER_TEMP/cmake-$CMAKE_VERSION.tar.gz"
