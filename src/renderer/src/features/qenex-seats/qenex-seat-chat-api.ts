@@ -8,7 +8,6 @@
  */
 
 import { z } from "zod";
-import type { QenexSeatPayload } from "./qenex-seats-api";
 
 export const SEAT_CHAT_DEFAULT_BASE = "http://10.100.0.1:8139";
 
@@ -33,10 +32,12 @@ export interface SeatChatPoint {
   y: number;
 }
 
+export type QenexSeatPayload = SeatChatPoint | { text: string } | { key: string };
+
 const SEAT_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 
 /** Seat ids are used in a URL path segment, so only a conservative character set is allowed. */
-export function isValidSeatChatId(id: string): boolean {
+function isValidSeatChatId(id: string): boolean {
   return SEAT_ID_PATTERN.test(id);
 }
 
@@ -133,7 +134,7 @@ export async function listSeatChatSeats(config: SeatChatConfig, signal?: AbortSi
  * Resolve the seat's screenshot URL, keeping it on the configured origin and under the seat API
  * path. Returns null when the server advertises an unexpected location.
  */
-export function seatChatShotUrl(seat: SeatChatSeat, config: SeatChatConfig): string | null {
+function seatChatShotUrl(seat: SeatChatSeat, config: SeatChatConfig): string | null {
   try {
     const url = new URL(seat.shot, `${config.base}/`);
     if (url.origin !== config.base) return null;

@@ -103,7 +103,7 @@ export async function postQenexSeatControl(
   requireStatus(response);
 }
 
-export function seatShotUri(seat: QenexSeat, config: QenexSeatClientConfig): string {
+function seatShotUri(seat: QenexSeat, config: QenexSeatClientConfig): string {
   if (/^https?:\/\//iu.test(seat.shot)) return seat.shot;
   return `${normalizedBaseUrl(config.baseUrl)}/${seat.shot.replace(/^\/+/u, "")}`;
 }

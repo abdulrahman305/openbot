@@ -1,8 +1,6 @@
 /** The QENEX seat fleet addressable through the seat service. */
 export type QenexSeatId = "cos" | "growth" | "vpeng" | "legal" | "cfo" | "coder" | "strategist";
 
-export const QENEX_SEAT_IDS: readonly QenexSeatId[] = ["cos", "growth", "vpeng", "legal", "cfo", "coder", "strategist"];
-
 interface AgentIdentity {
   id?: unknown;
   name?: unknown;

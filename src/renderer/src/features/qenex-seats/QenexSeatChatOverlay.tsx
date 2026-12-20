@@ -21,6 +21,7 @@ import {
   fetchSeatChatShot,
   listSeatChatSeats,
   normalizeSeatChatBase,
+  type QenexSeatPayload,
   resolveSeatChatConfig,
   SEAT_CHAT_DEFAULT_BASE,
   type SeatChatCommand,
@@ -29,7 +30,6 @@ import {
   seatChatPointFromClick,
   sendSeatChatCommand,
 } from "./qenex-seat-chat-api";
-import type { QenexSeatPayload } from "./qenex-seats-api";
 import "./qenex-seat-chat.css";
 
 const SEAT_API_BASE_KEY = "qenex.seatApiBase";
