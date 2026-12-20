@@ -32,6 +32,7 @@ const NOTE_MARKER = "OpenBot note, not a message from the user";
 const CHECK_MARKER = "OpenBot finish check";
 const CUT_OFF = "Incomplete response returned, reason: max_messages";
 const STREAM_DROPPED = "stream disconnected before completion: Connection reset by peer (os error 54)";
+const TEST_AGENT_LIMIT = 1_000;
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -318,7 +319,7 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 
 function openService(dataPath = userData, vaultItems: VaultItems | null = null) {
   const database = new OpenBotDatabase(dataPath);
-  const store = new AgentStore(dataPath, home, database);
+  const store = new AgentStore(dataPath, home, database, undefined, undefined, () => TEST_AGENT_LIMIT);
   const mailbox = new MailboxStore(dataPath, store.sharedRoot, store.database);
   const service = new AgentService({
     store,

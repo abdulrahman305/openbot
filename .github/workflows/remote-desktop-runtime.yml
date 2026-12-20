@@ -569,7 +569,19 @@ jobs:
       - name: Package OpenBot from the downloaded runtime
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ${{ matrix.platform == 'win32' && 'bun run package:win:verify' || matrix.platform == 'linux' && 'bun run package:linux' || 'bun run package:verify' }}
+        run: |
+          if [[ "${{ matrix.platform }}" == "win32" ]]; then
+            bun run package:win:verify
+          elif [[ "${{ matrix.platform }}" == "linux" ]]; then
+            bun run package:linux
+          else
+            bun run package
+            if [[ "${{ matrix.architecture }}" == "x64" ]]; then
+              nodePty="dist/mac/OpenBot.app/Contents/Resources/app.asar.unpacked/node_modules/@lydell/node-pty-darwin-x64"
+              codesign --force --sign - "$nodePty/pty.node" "$nodePty/spawn-helper"
+            fi
+            bun run verify:package
+          fi
 
   pin:
     name: Open runtime lock PR
