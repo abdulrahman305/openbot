@@ -38,7 +38,7 @@ interface Report {
   cpu: string;
   osRelease: string;
   geniexPath?: string;
-  geniexVersion?: string;
+  geniexVersion?: string | undefined;
   serverStartedByScript?: boolean;
   serverBaseUrl?: string;
   model?: string;

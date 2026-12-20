@@ -30,7 +30,7 @@ const BRIDGE = resolve(process.argv[2] ?? "");
 
 interface ModelRequest {
   path: string;
-  authorization?: string;
+  authorization?: string | undefined;
   model?: unknown;
 }
 

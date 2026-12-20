@@ -118,7 +118,7 @@ async function request(
   const response = await fetch(config.base + path, {
     ...init,
     headers: authHeaders(config, init.body !== undefined),
-    signal,
+    signal: signal ?? null,
   });
   if (!response.ok) throw new Error(`Seat request failed (${response.status})`);
   return response;
@@ -156,7 +156,7 @@ export async function fetchSeatChatShot(
 ): Promise<string> {
   const url = seatChatShotUrl(seat, config);
   if (!url) throw new Error("Invalid seat screenshot URL");
-  const response = await fetch(url, { headers: authHeaders(config), signal });
+  const response = await fetch(url, { headers: authHeaders(config), signal: signal ?? null });
   if (!response.ok) throw new Error(`Seat screenshot failed (${response.status})`);
   return URL.createObjectURL(await response.blob());
 }
