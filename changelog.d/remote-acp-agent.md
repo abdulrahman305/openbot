@@ -17,6 +17,10 @@
   workspace.
 - Custom ACP agents can now read and write workspace files and run commands through OpenBot.
 
+### Security
+
+- The remote desktop runtime now uses patched web interface libraries.
+
 ### Fixed
 
 - A QENEX seat desktop now opens in the browser profile of its agent. Before, it opened in the
