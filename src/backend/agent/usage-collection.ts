@@ -101,8 +101,7 @@ export function collectProviderUsage(
       baseline: false,
       tokens: {
         uncachedInput: count(value.inputTokens),
-        cachedInput: count(value.cachedReadTokens ?? 0),
-        cacheCreation: count(value.cachedWriteTokens ?? 0),
+        ...acpCacheUsage(value),
         output: count(value.outputTokens),
       },
     });
@@ -123,8 +122,7 @@ export function collectProviderUsage(
       baseline: false,
       tokens: {
         uncachedInput: count(value.inputTokens),
-        cachedInput: count(value.cachedReadTokens ?? 0),
-        cacheCreation: count(value.cachedWriteTokens ?? 0),
+        ...acpCacheUsage(value),
         output: output === null ? null : output + (count(value.thoughtTokens ?? 0) ?? 0),
       },
     });
@@ -253,10 +251,16 @@ export function sideSessionUsageObserver(
   };
 }
 
+function acpCacheUsage({ cachedReadTokens, cachedWriteTokens }: DynamicRecord) {
+  return {
+    cachedInput: count(cachedReadTokens ?? 0),
+    cacheCreation: count(cachedWriteTokens ?? 0),
+  };
+}
+
 function acpTokens(value: DynamicRecord): UsageTokens {
   const input = count(value.inputTokens);
-  const cached = count(value.cachedReadTokens ?? 0);
-  const creation = count(value.cachedWriteTokens ?? 0);
+  const { cachedInput: cached, cacheCreation: creation } = acpCacheUsage(value);
   return {
     uncachedInput:
       input !== null && cached !== null && creation !== null && input >= cached + creation

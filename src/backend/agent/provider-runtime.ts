@@ -1134,9 +1134,7 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   readonly refreshModels = Effect.fn("ProviderRuntime.refreshModels")(function* (this: ProviderRuntime) {
-    const fresh = yield* this.#refreshModelCatalog();
-    this.#setStatus({});
-    return fresh;
+    return yield* this.#refreshModelCatalog().pipe(Effect.tap(() => Effect.sync(() => this.#setStatus({}))));
   }).bind(this);
 
   createProfileClient(provider: AgentProvider, accountId?: string): AgentClient {

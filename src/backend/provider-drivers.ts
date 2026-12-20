@@ -97,6 +97,7 @@ import { hermesSettingsEnvironment } from "./hermes-settings";
 import { carryKimiSignIn, kimiCodeCarriedSessionId } from "./kimi-code-carry-over";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
+import { kimiTurnFailure } from "./kimi-turn-failure";
 import { readKimiUsage } from "./kimi-usage";
 import type { McpOAuthAuthority } from "./mcp-oauth-provider";
 import type { McpOAuthProxySettingsStore } from "./mcp-oauth-proxy";
@@ -582,6 +583,7 @@ export interface ProviderClientContext {
   readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
+  readonly claudeTurnContext?: TurnContext;
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
   readonly fitImage?: ImageFitter | null;
 }
@@ -688,7 +690,7 @@ export interface BuiltInProviderDriver {
   hasSavedSignIn?(): boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
-  signOut?: ProviderCliCommand;
+  signOut?: ProviderCliCommand | ((cli: AgentCliInfo) => ProviderCliCommand);
   cliProvider?: AgentProviderId;
   catalog?: ProviderModelCatalog;
   resolveCli(options?: {
@@ -968,6 +970,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.waitsForPerson,
         claudeUserSetupDirectory(context),
         context.promptSuggestions,
+        context.claudeTurnContext,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1390,7 +1393,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
       },
     },
-    signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
+    signOut: (cli) => ({
+      ...(isPythonKimiCli(cli) ? { argv: ["logout"] } : { argv: ["acp"], acpLogout: true }),
+      env: () => ({ ...KIMI_ENV }),
+      timeoutMs: 30_000,
+    }),
     catalog: { thinkingVariantFirst: true },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
@@ -1426,8 +1433,18 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           readKimiUsage(isPythonKimiCli(cli), { ...process.env, ...context.agentEnvironment?.() }).pipe(
             Effect.mapError((failure) => providerFailure(failure.cause)),
           ),
+        diagnoseTurnFailure: (session, sentAt, requestCode) =>
+          kimiTurnFailure(
+            { ...process.env, ...context.agentEnvironment?.() },
+            isPythonKimiCli(cli),
+            session,
+            sentAt,
+            requestCode,
+          ),
         ...(isPythonKimiCli(cli)
-          ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
+          ? {
+              savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })),
+            }
           : {
               carriedSessionId: kimiCodeCarriedSessionId(cli, () => ({
                 ...process.env,
@@ -1698,38 +1715,28 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       modelFields: steeringFields,
     },
     resolveCli: () => Effect.succeed(CUSTOM_AGENTS_CLI),
-    createClient: (_cli, timeout, context, confinement) =>
-      new CustomAcpAgentsClient(
-        () => savedCustomAgents(context),
-        (config, executable, folder, history, launchPath, remote) =>
-          customAgentChild(
-            config,
-            executable,
-            folder,
-            timeout,
-            context,
-            confinement,
-            false,
-            history,
-            launchPath,
-            remote,
-          ),
-        undefined,
-        context.history?.("acp"),
-        confinement !== undefined,
-      ),
-    createProfileClient: (_cli, timeout, context) =>
-      new CustomAcpAgentsClient(
-        () => savedCustomAgents(context),
-        (config, executable, folder, history, launchPath, remote) =>
-          customAgentChild(config, executable, folder, timeout, context, undefined, true, history, launchPath, remote),
-        undefined,
-        context.history?.("acp"),
-      ),
+    createClient: (_cli, timeout, context, confinement) => customAgentClient(timeout, context, false, confinement),
+    createProfileClient: (_cli, timeout, context) => customAgentClient(timeout, context, true),
     authState: () => ({ kind: "acp", email: null }),
     validateAccount: () => undefined,
   },
 ] as const;
+
+function customAgentClient(
+  timeout: number,
+  context: ProviderClientContext,
+  profile: boolean,
+  confinement?: ProcessConfinement,
+) {
+  return new CustomAcpAgentsClient(
+    () => savedCustomAgents(context),
+    (config, executable, folder, history, launchPath, remote) =>
+      customAgentChild(config, executable, folder, timeout, context, confinement, profile, history, launchPath, remote),
+    undefined,
+    context.history?.("acp"),
+    confinement !== undefined,
+  );
+}
 
 function customAgentChild(
   config: CustomAgentConfig,
@@ -1743,15 +1750,16 @@ function customAgentChild(
   launchPath?: string | null,
   remote?: CustomAgentRemote,
 ): AgentClient {
-  const env = {
-    ...(launchPath ? { PATH: launchPath } : {}),
-    ...Object.fromEntries(config.env.map((entry) => [entry.name, entry.value])),
-  };
-  const values = [
-    ...config.env.map((entry) => entry.value),
-    ...(config.apiKey ? [config.apiKey] : []),
-    ...(config.modelApiKey ? [config.modelApiKey] : []),
-  ];
+  const entries = new Map<string, string>();
+  if (launchPath) entries.set("PATH", launchPath);
+  const values: string[] = [];
+  for (const { name, value } of config.env) {
+    entries.set(name, value);
+    values.push(value);
+  }
+  if (config.apiKey) values.push(config.apiKey);
+  if (config.modelApiKey) values.push(config.modelApiKey);
+  const env = Object.fromEntries(entries);
   return new AcpAgentClient({ executable, version: "", source: "system" }, timeout, {
     launchProcess: context.launchProcess,
     hostedPlan: context.hostedPlan,

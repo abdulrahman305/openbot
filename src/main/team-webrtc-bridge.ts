@@ -22,8 +22,8 @@ interface TeamWebRtcBridgeEvents {
   accountProfileChanged: [peerId: string];
   accountServersChanged: [peerId: string];
   signalReady: [peerId: string];
+  signalOpen: TeamWebRtcBridgeEvents["signalReady"];
   remoteCandidates: [peerId: string, candidates: number, privateOnly: boolean];
-  signalOpen: [peerId: string];
   hostWaiting: [peerId: string, homeWatch: boolean];
   signalHeld: [peerId: string, retryInMs: number];
   signalClosed: [peerId: string, code: string, terminal: boolean];
@@ -220,19 +220,18 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     if (this.#port) yield* this.#command({ type: "set-private-network", peerId, privateNetwork });
   }).bind(this);
 
-  readonly prepareSignal = Effect.fn("TeamWebRtcBridge.prepareSignal")(function* (
-    this: TeamWebRtcBridge,
-    peerId: string,
-    signalUrl: string,
-  ) {
-    yield* this.start();
-    yield* this.#command({
-      type: "prepare-signal",
-      peerId,
-      signalUrl,
-      iceTransportPolicy: this.#options.iceTransportPolicy ?? "all",
-    });
-  }).bind(this);
+  readonly prepareSignal = (peerId: string, signalUrl: string): Effect.Effect<void, RemoteWorkflowError> =>
+    this.start().pipe(
+      Effect.andThen(() =>
+        this.#command({
+          type: "prepare-signal",
+          signalUrl,
+          peerId,
+          iceTransportPolicy: this.#options.iceTransportPolicy ?? "all",
+        }),
+      ),
+      Effect.withSpan("TeamWebRtcBridge.prepareSignal"),
+    );
 
   readonly disconnect = Effect.fn("TeamWebRtcBridge.disconnect")(function* (this: TeamWebRtcBridge, peerId: string) {
     this.#peers.delete(peerId);
@@ -506,10 +505,11 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
       });
     } else if (message.type === "account-profile-changed") this.emit("accountProfileChanged", message.peerId);
     else if (message.type === "account-servers-changed") this.emit("accountServersChanged", message.peerId);
-    else if (message.type === "signal-ready") this.emit("signalReady", message.peerId);
-    else if (message.type === "remote-candidates" && message.candidates !== undefined)
+    else if (message.type === "signal-open" || message.type === "signal-ready") {
+      const stage = message.type === "signal-open" ? "signalOpen" : "signalReady";
+      this.emit(stage, message.peerId);
+    } else if (message.type === "remote-candidates" && message.candidates !== undefined)
       this.emit("remoteCandidates", message.peerId, message.candidates, message.privateOnly === true);
-    else if (message.type === "signal-open") this.emit("signalOpen", message.peerId);
     else if (message.type === "host-waiting")
       this.emit("hostWaiting", message.peerId, message.capabilities?.includes(SIGNAL_HOME_WATCH_CAPABILITY) === true);
     else if (message.type === "signal-held" && message.retryInMs !== undefined)

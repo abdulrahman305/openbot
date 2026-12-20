@@ -661,9 +661,8 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
                   fragment,
                 ) ?? Effect.void,
             };
-      const created = yield* customStep(() =>
-        this.#createChild(config, executable, folder, history, launchPath, remote),
-      );
+      const startChild = this.#createChild.bind(this, config, executable, folder, history, launchPath, remote);
+      const created = yield* customStep(startChild);
       child = created;
       const route = (sessionId: string) => this.#routedSessionId(created, prefix, sessionId);
       created.on("notification", (notification) => {

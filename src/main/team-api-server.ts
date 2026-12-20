@@ -1772,7 +1772,8 @@ export class TeamApiServer {
       if ((await this.#routeDirect(context)) === "handled") return;
       if ((await this.#routeBrowser(context)) === "handled") return;
       if ((await this.#routeFiles(context)) === "handled") return;
-      if ((await routeChannels(context, this.#options.channels, this.#options.agents, hidden)) === "handled") return;
+      const { channels, agents } = this.#options;
+      if ((await routeChannels(context, channels, agents, hidden)) === "handled") return;
       if ((await routeOpenBotMcp(context, this.#options.openbotMcp)) === "handled") return;
       const { mcpServers } = this.#options;
       const mcpServerOwners = this.#mcpServerOwners();

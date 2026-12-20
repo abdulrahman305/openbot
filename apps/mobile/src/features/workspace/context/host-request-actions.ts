@@ -539,7 +539,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
 import { createProviderAdmin } from "@/features/servers/model/provider-admin";
-import { saveAgentAvatar, savedAgentAvatar } from "@/features/workspace/model/agent-avatar-cache";
+import { savedAgentAvatar, saveUploadedAvatar } from "@/features/workspace/model/agent-avatar-cache";
 import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationSearchPage } from "@/features/workspace/model/conversation";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -2564,31 +2564,28 @@ function routineCalendarSource(
   };
 }
 
+function decodeAvatar(value: unknown) {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.mimeType) ||
+    !isAvatarMimeType(value.mimeType) ||
+    !isString(value.base64)
+  )
+    throw new Error("The host returned an invalid avatar.");
+  return { mimeType: value.mimeType, base64: value.base64 };
+}
+
 export async function requestAgentAvatar(
   request: WorkspaceRequest,
   agentId: string,
   avatarUrl: string,
   serverId: string,
 ): Promise<string> {
-  const saved = savedAgentAvatar(serverId, agentId, avatarUrl);
-  if (saved) return saved;
-  const version = new URL(avatarUrl).searchParams.get("v");
-  if (!version) throw new Error("The agent avatar has no version.");
-  const dataUrl = await request(
-    "GET",
-    `${TEAM_API_ROUTES.agent.avatar(agentId)}?${new URLSearchParams({ v: version })}`,
-    (value) => {
-      if (
-        !isDynamicRecord(value) ||
-        !isString(value.mimeType) ||
-        !isAvatarMimeType(value.mimeType) ||
-        !isString(value.base64)
-      )
-        throw new Error("The host returned an invalid avatar.");
-      return `data:${value.mimeType};base64,${value.base64}`;
-    },
-    undefined,
-    serverId,
-  );
-  return saveAgentAvatar(serverId, agentId, avatarUrl, dataUrl);
+  const local = savedAgentAvatar(serverId, agentId, avatarUrl);
+  if (local !== null) return local;
+  const v = new URL(avatarUrl).searchParams.get("v");
+  if (!v) throw new Error("The agent avatar has no version.");
+  const route = TEAM_API_ROUTES.agent.avatar(agentId);
+  const image = await request("GET", `${route}?${new URLSearchParams({ v })}`, decodeAvatar, undefined, serverId);
+  return saveUploadedAvatar(serverId, agentId, avatarUrl, image);
 }
