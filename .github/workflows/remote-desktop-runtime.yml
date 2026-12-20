@@ -567,6 +567,7 @@ jobs:
           xvfb-run -a bun run test:remote-desktop-runtime
 
       - name: Package OpenBot from the downloaded runtime
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
