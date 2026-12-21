@@ -2,7 +2,7 @@ name: Sync upstream
 
 on:
   schedule:
-    - cron: "2,12,22,32,42,52 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -36,17 +36,40 @@ jobs:
             exit 0
           fi
           before=$(git rev-parse HEAD)
-          if git merge --no-commit --no-ff upstream/main > "$RUNNER_TEMP/merge.log" 2>&1; then
+          if ! git merge --no-commit --no-ff upstream/main > "$RUNNER_TEMP/merge.log" 2>&1; then
+            conflicts=$(git diff --name-only --diff-filter=U)
+            if [ -z "$conflicts" ] || printf '%s\n' "$conflicts" | grep -qv '^\.github/workflows/'; then
+              cat "$RUNNER_TEMP/merge.log"
+              git merge --abort
+              echo "state=conflict" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
             git checkout "$before" -- .github/workflows
             git diff --name-only --diff-filter=A "$before" -- .github/workflows | xargs -r git rm -f
-            git commit -m "Merge upstream main"
-            git push origin HEAD:main
-            echo "state=merged" >> "$GITHUB_OUTPUT"
-          else
-            cat "$RUNNER_TEMP/merge.log"
-            git merge --abort
-            echo "state=conflict" >> "$GITHUB_OUTPUT"
-            exit 1
+            git add -A .github/workflows
+            if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+              cat "$RUNNER_TEMP/merge.log"
+              git merge --abort
+              echo "state=conflict" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+          fi
+          git checkout "$before" -- .github/workflows
+          git diff --name-only --diff-filter=A "$before" -- .github/workflows | xargs -r git rm -f
+          git add -A .github/workflows
+          git commit -m "Merge upstream main"
+          git push origin HEAD:main
+          echo "state=merged" >> "$GITHUB_OUTPUT"
+
+      - name: Close resolved conflict
+        if: success() && steps.merge.outputs.state == 'merged'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list --state open --search 'Upstream sync conflict in:title' --json number --jq '.[0].number // empty')
+          if [[ -n "$existing" ]]; then
+            gh issue close "$existing" --comment "The automatic upstream sync completed and pushed the merge to main."
           fi
 
       - name: Report a conflict
