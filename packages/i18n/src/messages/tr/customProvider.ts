@@ -138,8 +138,9 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "Yerel modeller, 127.0.0.1:11434 üzerinde.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "Yerel modeller, 127.0.0.1:1234 üzerinde.",
-  "customProvider.preset.geniex": "GenieX NPU",
-  "customProvider.preset.geniexDescription": "127.0.0.1:18181 üzerindeki yerel Snapdragon Hexagon NPU modelleri.",
+  "customProvider.preset.geniex": "GenieX",
+  "customProvider.preset.geniexDescription":
+    "Yerel modeller. OpenBot motoru başlatır ve CPU, GPU ve NPU'yu otomatik kullanır.",
   "customProvider.preset.openaiCompatible": "OpenAI ile uyumlu uç nokta",
   "customProvider.preset.openaiCompatibleDescription": "OpenAI sohbet API'sini sunan her sunucu.",
   "customProvider.preset.acp": "Özel bir ACP ajanı",

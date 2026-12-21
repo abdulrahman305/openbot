@@ -134,8 +134,9 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "127.0.0.1:11434 のローカルモデル。",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "127.0.0.1:1234 のローカルモデル。",
-  "customProvider.preset.geniex": "GenieX NPU",
-  "customProvider.preset.geniexDescription": "127.0.0.1:18181 のローカル Snapdragon Hexagon NPU モデル。",
+  "customProvider.preset.geniex": "GenieX",
+  "customProvider.preset.geniexDescription":
+    "ローカルモデル。OpenBot がエンジンを起動し、CPU・GPU・NPU を自動で使います。",
   "customProvider.preset.openaiCompatible": "OpenAI 互換のエンドポイント",
   "customProvider.preset.openaiCompatibleDescription": "OpenAI のチャット API を備えたサーバーなら何でも使えます。",
   "customProvider.preset.acp": "カスタム ACP エージェント",

@@ -401,6 +401,7 @@ import {
   waylandLayerShellAvailable,
   x11OverlaysShow,
 } from "./linux-wayland-output";
+import { LocalModelRuntime } from "./local-model-runtime";
 import { localRoutineFeedDocument } from "./local-routine-calendar";
 import {
   formatLocalServerMembersRequest,
@@ -815,6 +816,7 @@ const TEARDOWN_ORDER = {
   automation: 108,
   storageUsage: 109,
   service: 110,
+  localModels: 110.1,
   processLauncher: 110.25,
   cuaDriver: 110.5,
   mcpOAuth: 111,
@@ -2267,6 +2269,13 @@ export async function createApplicationServices({
     path: join(app.getPath("userData"), CUSTOM_PROVIDERS_FILE),
     cipher: secretCipher,
   });
+  const localModels = new LocalModelRuntime();
+  await localModels.start().catch((error: unknown) => {
+    logger.warn("The local model runtime did not start.", {
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  });
+  teardown.push(TEARDOWN_ORDER.localModels, "the local model runtime", () => localModels.dispose());
   const modelReasoning = createModelReasoningSupport(() => customProviders.configs());
   const customAgents = new CustomAgentStore({
     path: join(app.getPath("userData"), CUSTOM_AGENTS_FILE),
@@ -2944,7 +2953,7 @@ export async function createApplicationServices({
       promptSuggestions: () => promptSuggestions.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
-      customProviders: () => modelReasoning.configs(),
+      customProviders: () => modelReasoning.configs().map((config) => localModels.resolveConfig(config)),
       customAgents: () => customAgents.configs(),
       mcpServers: () => service.enabledMcpServers(),
       mcpToolRuntimes: () => providerRuntimes.mcpToolRuntimes(),

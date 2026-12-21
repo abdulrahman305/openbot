@@ -2,6 +2,7 @@ import {
   CUSTOM_PROVIDER_LIMITS,
   type CustomProviderHarness,
   type CustomProviderRestart,
+  isLocalGenieXBaseUrl,
   type SaveCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import type { AppFormat } from "@openbot/i18n";
@@ -61,6 +62,7 @@ export interface DetectedProviderApi {
 
 export function detectedLocation(provider: DetectedProvider): string {
   if (provider.kind === "agent") return provider.command;
+  if (isLocalGenieXBaseUrl(provider.baseUrl)) return provider.name;
   try {
     return new URL(provider.baseUrl).host;
   } catch {

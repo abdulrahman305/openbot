@@ -9,11 +9,15 @@ import type {
 import {
   customProviderEndpointKey,
   DEFAULT_MODEL_SERVERS,
+  isLocalGenieXBaseUrl,
   isNewCustomProviderId,
+  LOCAL_GENIEX_BASE_URL,
+  PROVIDER_DETECTION_LIMITS,
   sameCustomProviderOrigin,
 } from "@openbot/contracts/ipc";
 import { Context, Effect, Exit, Fiber, Layer, ManagedRuntime, Scope } from "effect";
 import { scanAcpAgents } from "../backend/acp-agent-scan";
+import { type GenieXLocalModel, geniexDetectedModels, listGenieXLocalModels } from "../backend/geniex-local";
 import type { CustomProviderConfig } from "../backend/opencode-config";
 import { ModelServerProbe, type ProbeError } from "./model-server-probe";
 import type { ModelReleaseCatalog } from "./model-visibility";
@@ -34,6 +38,7 @@ export interface ProviderDetectionDependencies {
   probe?: Context.Service.Shape<typeof ModelServerProbe>["probe"];
   catalog?: ModelReleaseCatalog;
   scanAgents?: typeof scanAcpAgents;
+  localModels?: () => Effect.Effect<readonly GenieXLocalModel[]>;
 }
 
 export type ProviderDetection = Context.Service.Shape<typeof ProviderDiscovery>;
@@ -105,17 +110,37 @@ class ProviderDiscovery extends Context.Service<
               const current = dependencies.settings.get();
               if (!current.enabled) return [];
               const targets = scanTargets(current.addresses);
-              const results = yield* Effect.forEach(
-                targets,
-                (target) =>
-                  probe({ baseUrl: target.baseUrl, apiKey: null, headers: [] }, SCAN_TIMEOUT_MS).pipe(
-                    Effect.map((models) => ({ target, models })),
-                    Effect.catch(() => Effect.succeed(null)),
+              const localModels = (dependencies.localModels ?? listGenieXLocalModels)().pipe(
+                Effect.catch(() => Effect.succeed([])),
+              );
+              const [results, geniexModels] = yield* Effect.all(
+                [
+                  Effect.forEach(
+                    targets,
+                    (target) =>
+                      probe({ baseUrl: target.baseUrl, apiKey: null, headers: [] }, SCAN_TIMEOUT_MS).pipe(
+                        Effect.map((models) => ({ target, models })),
+                        Effect.catch(() => Effect.succeed(null)),
+                      ),
+                    { concurrency: "unbounded" },
                   ),
+                  localModels,
+                ],
                 { concurrency: "unbounded" },
               );
               const taken = new Set(dependencies.customProviders.configs().map((config) => config.id));
               const found: DetectedModelServer[] = [];
+              const detectedLocal = geniexDetectedModels(geniexModels);
+              if (detectedLocal.length > 0) {
+                const id = suggestServerId("geniex", taken);
+                taken.add(id);
+                found.push({
+                  id,
+                  name: DEFAULT_MODEL_SERVERS.geniex.name,
+                  baseUrl: LOCAL_GENIEX_BASE_URL,
+                  models: detectedLocal.slice(0, PROVIDER_DETECTION_LIMITS.models),
+                });
+              }
               for (const result of results) {
                 if (!result) continue;
                 const id = suggestServerId(result.target.id, taken);
@@ -155,6 +180,12 @@ class ProviderDiscovery extends Context.Service<
           return yield* Fiber.join(fiber);
         });
         const discoverModels = Effect.fn("ProviderDiscovery.discoverModels")(function* (input: DiscoverModelsInput) {
+          if (isLocalGenieXBaseUrl(input.baseUrl)) {
+            const local = yield* (dependencies.localModels ?? listGenieXLocalModels)().pipe(
+              Effect.catch(() => Effect.succeed([])),
+            );
+            return { models: geniexDetectedModels(local).slice(0, PROVIDER_DETECTION_LIMITS.models) };
+          }
           let apiKey = input.apiKey;
           let headers = input.headers;
           const saved = input.savedProviderId

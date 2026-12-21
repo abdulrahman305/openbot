@@ -135,8 +135,9 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "Lokale modellen op 127.0.0.1:11434.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "Lokale modellen op 127.0.0.1:1234.",
-  "customProvider.preset.geniex": "GenieX NPU",
-  "customProvider.preset.geniexDescription": "Lokale Snapdragon Hexagon NPU-modellen op 127.0.0.1:18181.",
+  "customProvider.preset.geniex": "GenieX",
+  "customProvider.preset.geniexDescription":
+    "Lokale modellen. OpenBot start de engine en gebruikt automatisch CPU, GPU en NPU.",
   "customProvider.preset.openaiCompatible": "OpenAI-compatibel endpoint",
   "customProvider.preset.openaiCompatibleDescription": "Elke server met de chat-API van OpenAI.",
   "customProvider.preset.acp": "Eigen ACP-agent",

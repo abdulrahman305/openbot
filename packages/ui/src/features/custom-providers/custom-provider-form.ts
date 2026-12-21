@@ -19,6 +19,7 @@ import {
   isCustomProviderContextWindow,
   isCustomProviderHeaderName,
   isCustomProviderMaxOutput,
+  isLocalGenieXBaseUrl,
 } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
 import { currentText } from "../../text";
@@ -274,7 +275,9 @@ function parseUrl(value: string): URL | null {
 }
 
 export function endpointUrlError(url: string, t: AppTranslate = currentText().t): string | undefined {
-  return baseUrlError(url.trim(), t);
+  const trimmed = url.trim();
+  if (isLocalGenieXBaseUrl(trimmed)) return t("customProvider.error.baseUrlProtocol");
+  return baseUrlError(trimmed, t);
 }
 
 function baseUrlError(baseUrl: string, t: AppTranslate): string | undefined {
@@ -282,6 +285,7 @@ function baseUrlError(baseUrl: string, t: AppTranslate): string | undefined {
   if (baseUrl.length > CUSTOM_PROVIDER_LIMITS.baseUrl) {
     return t("customProvider.error.baseUrlLength", { max: CUSTOM_PROVIDER_LIMITS.baseUrl });
   }
+  if (isLocalGenieXBaseUrl(baseUrl)) return undefined;
   const parsed = parseUrl(baseUrl);
   if (!parsed) return t("customProvider.error.baseUrlInvalid", { example: "http://127.0.0.1:11434/v1" });
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return t("customProvider.error.baseUrlProtocol");

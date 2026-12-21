@@ -148,8 +148,9 @@ export const messages = {
   "customProvider.preset.ollamaDescription": "Локальные модели по адресу 127.0.0.1:11434.",
   "customProvider.preset.lmstudio": "LM Studio",
   "customProvider.preset.lmstudioDescription": "Локальные модели по адресу 127.0.0.1:1234.",
-  "customProvider.preset.geniex": "GenieX NPU",
-  "customProvider.preset.geniexDescription": "Локальные модели Snapdragon Hexagon NPU на 127.0.0.1:18181.",
+  "customProvider.preset.geniex": "GenieX",
+  "customProvider.preset.geniexDescription":
+    "Локальные модели. OpenBot запускает движок и автоматически использует CPU, GPU и NPU.",
   "customProvider.preset.openaiCompatible": "Конечная точка, совместимая с OpenAI",
   "customProvider.preset.openaiCompatibleDescription": "Любой сервер с API чата OpenAI.",
   "customProvider.preset.acp": "Собственный ACP-агент",

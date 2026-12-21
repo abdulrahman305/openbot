@@ -139,6 +139,7 @@ try {
       customProviders: endpoints,
       customAgents: { configs: () => [] },
       probe: probeModels,
+      localModels: () => Effect.succeed([]),
     }),
   );
   detections.push(detection);
@@ -351,6 +352,7 @@ try {
       customProviders: endpoints,
       customAgents: { configs: () => [] },
       probe: probeModels,
+      localModels: () => Effect.succeed([]),
       catalog: new ModelReleaseCatalog({ XDG_CACHE_HOME: cache }, root),
     }),
   );

@@ -9,6 +9,7 @@ import {
   type DiscoverModelsInput,
   type DiscoverModelsResult,
   detectedModelServerKey,
+  isLocalGenieXBaseUrl,
   type ProviderDetectionSettings,
 } from "@openbot/contracts/ipc";
 import { checkResult } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
@@ -64,12 +65,17 @@ function agentKey(command: string): string {
   return `agent:${command}`;
 }
 
+function endpointIdentity(baseUrl: string): string | null {
+  if (isLocalGenieXBaseUrl(baseUrl)) return `local:${baseUrl.trim().replace(/\/+$/, "")}`;
+  return customProviderEndpointKey(baseUrl);
+}
+
 function savedEndpoint(
   server: DetectedModelServer,
   saved: readonly CustomProviderSummary[],
 ): CustomProviderSummary | undefined {
-  const key = customProviderEndpointKey(server.baseUrl);
-  return saved.find((provider) => key !== null && customProviderEndpointKey(provider.baseUrl) === key);
+  const key = endpointIdentity(server.baseUrl);
+  return saved.find((provider) => key !== null && endpointIdentity(provider.baseUrl) === key);
 }
 
 function savedAgent(found: DetectedAcpAgent, saved: readonly CustomAgentSummary[]): CustomAgentSummary | undefined {

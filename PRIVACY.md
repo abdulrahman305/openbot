@@ -3130,13 +3130,23 @@ computer: OpenBot does not show them to team members.
 ### Local model servers
 
 When Server settings shows the Providers section of this computer, and once on the onboarding
-provider step, OpenBot looks
-for model servers on this computer. It sends `GET <address>/models` to
-`http://127.0.0.1:11434/v1` (Ollama), `http://127.0.0.1:1234/v1` (LM Studio),
-`http://127.0.0.1:18181/v1` (Qualcomm GenieX), and each address you
-add under Local detection. These requests
-contain no key, header, conversation or file data, and OpenBot does not follow a redirect. A found
-server is only listed; OpenBot saves nothing until you select Add.
+provider step, OpenBot looks for model servers on this computer. It sends `GET <address>/models` to
+`http://127.0.0.1:11434/v1` (Ollama), `http://127.0.0.1:1234/v1` (LM Studio), and each address you
+add under Local detection. These requests contain no key, header, conversation or file data, and
+OpenBot does not follow a redirect. A found server is only listed; OpenBot saves nothing until you
+select Add. For Qualcomm GenieX, OpenBot instead reads the installed CLI's cached model list with
+`geniex --skip-update list --format json`; that command reads the local cache and OpenBot sends no
+network request.
+
+When you add a GenieX provider, OpenBot starts a local `geniex serve` child process and stops it
+when it is idle or when OpenBot quits. The child listens only on `127.0.0.1` on a port the operating
+system assigns; there is no fixed port or external GenieX server to configure. OpenBot starts one
+or more local workers for the model, each with the CPU, GPU or NPU compute mode that the computer
+supports, and sends requests and responses through a private loopback gateway with a random session
+token. Prompts, attachments and tool results go to these local workers on this computer and are not
+sent to another network host by OpenBot. The workers share the CPU, GPU and NPU and run in parallel
+when there are multiple requests and enough free memory for another worker. The model files are the
+cached GenieX models on this computer; OpenBot does not download models.
 
 When you add or edit an endpoint, Load models sends the key and headers you typed to that address.
 For a saved endpoint, OpenBot sends the stored key and headers only to the same origin as the saved
@@ -3146,7 +3156,9 @@ when OpenBot starts and when you save an endpoint. At a start, it asks again at 
 first 90 seconds while the server does not answer. When the server is Ollama, OpenBot sends
 `POST <origin>/api/show` with the model ID for each such model, to learn if the model can reason.
 These requests contain the stored key and headers and no conversation or file data. OpenBot does not
-follow a redirect and does not save the answers. Local detection can be turned off in Settings. Its switch, addresses, folders and hidden
+follow a redirect and does not save the answers. For the built-in local GenieX provider, the saved
+key and headers stay on this computer and are not sent to the gateway or workers. The Ollama probe
+does not run for that provider. Local detection can be turned off in Settings. Its switch, addresses, folders and hidden
 rows are in `openbot-provider-detection-v1.json` in the app profile.
 
 ### Provider variables

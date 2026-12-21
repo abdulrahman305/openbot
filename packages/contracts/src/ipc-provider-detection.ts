@@ -20,10 +20,16 @@ export const PROVIDER_DETECTION_LIMITS = {
   models: 256,
 } as const;
 
+export const LOCAL_GENIEX_BASE_URL = "openbot-local://geniex";
+
+export function isLocalGenieXBaseUrl(value: string): boolean {
+  return value.trim().replace(/\/+$/, "") === LOCAL_GENIEX_BASE_URL;
+}
+
 export const DEFAULT_MODEL_SERVERS = {
   ollama: { name: "Ollama", baseUrl: "http://127.0.0.1:11434/v1" },
   lmstudio: { name: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1" },
-  geniex: { name: "GenieX", baseUrl: "http://127.0.0.1:18181/v1" },
+  geniex: { name: "GenieX", baseUrl: LOCAL_GENIEX_BASE_URL },
 } as const;
 
 export type DefaultModelServerId = keyof typeof DEFAULT_MODEL_SERVERS;

@@ -20,6 +20,7 @@ import {
   isCustomProviderInputs,
   isCustomProviderMaxOutput,
   isCustomProviderModelEfforts,
+  isLocalGenieXBaseUrl,
   isNewCustomProviderId,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
@@ -38,6 +39,7 @@ function parseSavedProviderId(value: unknown): string {
 
 export function parseBaseUrl(value: unknown): string {
   const text = requireString(value, "Base URL", CUSTOM_PROVIDER_LIMITS.baseUrl);
+  if (isLocalGenieXBaseUrl(text)) return text;
   let url: URL;
   try {
     url = new URL(text);

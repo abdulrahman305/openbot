@@ -16,6 +16,10 @@
 - Add a QENEX IDE button to the terminal pane. It starts `qenex-ide` in the agent
   workspace.
 - Custom ACP agents can now read and write workspace files and run commands through OpenBot.
+- GenieX local models now start their own loopback engine from OpenBot, with no server port to set up.
+  OpenBot runs the model on the CPU, GPU and NPU it finds, together when that fits the model, and runs
+  more workers in parallel for more requests when there is enough memory. On a joined server, the server
+  must also be on the new version.
 
 ### Security
 
