@@ -22,6 +22,7 @@ import {
   conversationSubagentsText,
   isAgentAnswer,
   isAgentContextCategories,
+  isAgentModel,
   isTurnRetryWait,
   latestTurnAnswer,
   NO_ANSWER_NOTICE_ITEM_TYPE,
@@ -360,6 +361,7 @@ export interface TurnHooks {
   ): Effect.Effect<void, TurnOperationFailed>;
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
+  redactMcpKeepingUnscanned(text: string): string;
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
@@ -368,6 +370,7 @@ export interface TurnHooks {
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
+  followProviderModel(agentId: string, from: string, to: string): void;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
   mayFailOver(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
@@ -1247,6 +1250,7 @@ export class TurnLifecycle {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
     const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
+    const redactAnswer = (text: string) => this.#hooks.redactMcpKeepingUnscanned(text);
     const texts = (contexts: readonly DeliveryContext[]) =>
       contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
     const originRequest = origin ? texts([origin]) : [];
@@ -1292,7 +1296,7 @@ export class TurnLifecycle {
         return message && message.text.trim().length > 0 ? [message] : [];
       })
       .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
-      .map((message) => redact(message.text));
+      .map((message) => redactAnswer(message.text));
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
     const completedForms: string[] = [];
     const skippedForms: string[] = [];
@@ -1324,7 +1328,7 @@ export class TurnLifecycle {
         };
       }),
       plan: plan && { ...plan, steps: plan.steps.map((step) => ({ ...step, text: redact(step.text) })) },
-      answer: redact(answer),
+      answer: redactAnswer(answer),
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
@@ -2584,6 +2588,14 @@ export class TurnLifecycle {
         this.#compaction.observeCompaction(threadId, status, "none");
         if (status === "completed" && getString(params, "compactionId"))
           this.#countHandoffCompaction(agentId, threadId, source);
+        return;
+      }
+      case "openbot/model-followed": {
+        const from = getString(params, "from");
+        const to = getString(params, "to");
+        if (!threadId || !agentId || !from || !to || !isAgentModel(to)) return;
+        if (this.#conversation.loadedClientFor(threadId) !== source) return;
+        this.#hooks.followProviderModel(agentId, from, to);
         return;
       }
       case "openbot/prompt-suggestion": {
