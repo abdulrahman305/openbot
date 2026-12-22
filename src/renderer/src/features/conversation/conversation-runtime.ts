@@ -101,6 +101,7 @@ export interface ConversationRuntime {
     | "setSettings"
     | "getServer"
     | "onModelStatus"
+    | "getModelStatus"
     | "prepareModel"
     | "downloadModel"
     | "transcribe"
