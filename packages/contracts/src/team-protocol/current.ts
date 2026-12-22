@@ -336,6 +336,7 @@ import { T3_CODE_CAPABILITY } from "./t3-code-v1";
 import { TERMINAL_CAPABILITY } from "./terminal-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "./thread-message-search-v1";
 import { TEAM_TURN_STARTED_AT_CAPABILITY } from "./turn-started-at-v1";
+import { TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY } from "./ui-block-admin-actions-v1";
 import { TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY } from "./ui-block-auto-answer-v1";
 import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "./ui-block-health-v1";
 import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "./ui-block-location-v1";
@@ -1209,6 +1210,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [CHANNEL_APP_SUGGESTIONS_CAPABILITY, V10],
   [AGENT_SETUP_GUIDE_CAPABILITY, V10],
   [AGENT_QUIET_START_CAPABILITY, V10],
+  [TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
