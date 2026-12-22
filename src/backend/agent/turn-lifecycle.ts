@@ -7,6 +7,7 @@ import {
   type AgentStepActivity,
   type AgentSummary,
   agentProviderDescriptor,
+  agentStepActivity,
   type BrowserControlState,
   type BrowserTab,
   CONVERSATION_PLAN_ITEM_TYPE,
@@ -72,6 +73,7 @@ import {
   isRecord,
   type ThreadItem,
 } from "../protocol";
+import { isCompactCommand } from "../slash-command";
 import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
 import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
@@ -97,6 +99,7 @@ import {
   routineResultSummary,
   shownFileNames,
   skippedFormLine,
+  waitsForApproval,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
@@ -1434,6 +1437,13 @@ export class TurnLifecycle {
           });
           return null;
         }
+        if (result.verdict === "continue" && waitsForApproval(result)) {
+          logger.info("The agent asked the user to approve its plan, so the request waits for the user.", {
+            agentId,
+            turnId,
+          });
+          return null;
+        }
         const gap = finishCheckGap(result);
         if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
@@ -1672,7 +1682,7 @@ export class TurnLifecycle {
       return false;
     }
     if (this.#noUpdateTurns.has(turnId) && this.#quietResultTurn(snapshot, turnId, deliveries)) {
-      logger.info("A turn for a teammate result ended quietly after the agent asked for no update.", {
+      logger.info("A turn for a result ended quietly after the agent asked for no update.", {
         agentId,
         turnId,
         provider: source.provider,
@@ -1796,6 +1806,12 @@ export class TurnLifecycle {
           this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
           this.#mailbox.requesterIds(delivery.messageId).length === 0,
       )
+    );
+  }
+
+  #skippableTaskReports(deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      deliveries.length > 0 && deliveries.every(({ delivery }) => this.#mailbox.isSkippableTaskReport(delivery.id))
     );
   }
 
@@ -2725,9 +2741,10 @@ export class TurnLifecycle {
           this.#conversation.publicThreadId(agentId, threadId),
           turnId,
           detail,
-          null,
+          agentStepActivity(getString(params, "activity") ?? undefined),
           null,
           retry,
+          isRecord(params) && params.running === true,
         );
         return;
       }
@@ -3260,6 +3277,7 @@ export class TurnLifecycle {
       this.#armQuietEnd(agentId, turnId);
       return "quiet";
     }
+    if (this.#ownTaskReports(deliveries)) return "shown";
     if (deliveries.length === 0 && running?.unprompted && running.continues.length > 0) return "shown";
     if (
       !deliveries.some(
@@ -3468,7 +3486,11 @@ export class TurnLifecycle {
   }
 
   #quietResultTurn(snapshot: ConversationSnapshot, turnId: string, deliveries: readonly DeliveryContext[]): boolean {
-    return this.#resultsAfterAnswer(snapshot, turnId, deliveries) || this.#channelReturnTurn(snapshot, deliveries);
+    return (
+      this.#resultsAfterAnswer(snapshot, turnId, deliveries) ||
+      this.#channelReturnTurn(snapshot, deliveries) ||
+      this.#skippableTaskReports(deliveries)
+    );
   }
 
   #channelReturnTurn(snapshot: ConversationSnapshot, deliveries: readonly DeliveryContext[]): boolean {
@@ -5524,8 +5546,9 @@ export class TurnLifecycle {
     activity: AgentStepActivity | null = null,
     error: string | null = null,
     retry: TurnRetryWait | null = null,
+    writesCall = false,
   ): void {
-    const running = (this.#runningTurns.get(turnId)?.openTools.size ?? 0) > 0;
+    const running = writesCall || (this.#runningTurns.get(turnId)?.openTools.size ?? 0) > 0;
     this.#hooks.emit({
       type: "turn-progress",
       agentId,
@@ -5830,10 +5853,6 @@ function isCutAnswer(message: ConversationMessage): boolean {
 
 function hasText(item: { text?: unknown }): boolean {
   return isString(item.text) && item.text.trim() !== "";
-}
-
-function isCompactCommand(text: string): boolean {
-  return /^\/compact(?:\s|$)/.test(text.trim());
 }
 
 function replaysStartedResult({ delivery, restartedResult, restartedTurnId }: DeliveryContext): boolean {
