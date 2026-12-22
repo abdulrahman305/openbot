@@ -931,6 +931,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     hostDefaultProviderCalls: admin,
     status,
     hostAccounts,
+    readAccounts: admin.accounts,
   };
 }
 
