@@ -194,6 +194,7 @@ export interface AcpFlavor {
   silentTurnLimitMs?: number;
   unsentBackgroundTurns?: true;
   backgroundJobTurns?: true;
+  backgroundTurnsSentSince?: { tasks: string; jobs: string };
   unsentTaskTurns?: AcpTaskTurns;
   wakesAfterPromptEnds?: true;
   holdsTurnWhileAsking?: true;
@@ -222,6 +223,7 @@ export interface AcpFlavor {
   mcpServersPerDirectory?: true;
   mcpServersLoadWithSession?: true;
   mcpConnectLimitMs?: number;
+  mcpListedBeforeOpenReply?: true;
   mcpListLimit?: { ms: number; since: string };
   relayStdioMcpServers?: true | "unconfined";
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
@@ -603,6 +605,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
+  mcpListedBeforeOpenReply: true,
   setsConfigOnlyOnChange: true,
   resendsAnswer: true,
   subagentTools: ["delegate_task"],
@@ -806,12 +809,30 @@ function customFailureCause(error: unknown): CauseCode | null {
   return error === "refusal" ? "unknown" : null;
 }
 
+const CUSTOM_NO_WORK_NOTICES: readonly { text: RegExp; causeCode: CauseCode }[] = [
+  {
+    text: /^No response was returned because static system messages and tool definitions exceed this model['’]s context budget\.?$/u,
+    causeCode: "context_too_long",
+  },
+  {
+    text: /^That content did not pass our automated check\. Try asking again\s*[-–—]\s*a small rephrase usually helps\.?$/u,
+    causeCode: "content_blocked",
+  },
+];
+
+const customReportedFailure: NonNullable<AcpFlavor["failureFromReply"]> = (answer, _response, redact) => {
+  const reply = answer.trim();
+  const notice = CUSTOM_NO_WORK_NOTICES.find(({ text }) => text.test(reply));
+  return notice ? { causeCode: notice.causeCode, message: shownFailureDetail(redact(reply)) } : null;
+};
+
 const OMP_ACP_FLAVOR: AcpFlavor = {
   reopenKeepsPrompts: true,
   sessionNotFound: ompSessionNotFound,
   emptyAnswerFailure: customEmptyAnswerFailure,
   turnFailure: customTurnFailure,
   failureCause: customFailureCause,
+  failureFromReply: customReportedFailure,
 };
 
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
@@ -821,6 +842,7 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   emptyAnswerFailure: customEmptyAnswerFailure,
   turnFailure: customTurnFailure,
   failureCause: customFailureCause,
+  failureFromReply: customReportedFailure,
   restoreRefusalReplaces: true,
 };
 
@@ -859,6 +881,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
     mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
     sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
+    mcpListedBeforeOpenReply: true,
     setsConfigOnlyOnChange: true,
     resendsAnswer: true,
     turnFailure: (
@@ -877,7 +900,8 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
-    failureFromReply: hermesReportedFailure,
+    failureFromReply: (answer, response, redact) =>
+      customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
     catalogAsMcpTools: true,

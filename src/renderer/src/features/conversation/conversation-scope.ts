@@ -732,6 +732,7 @@ export function createConversationViewScope(props: ConversationProps) {
     navigateBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,
+    browserPressHold,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
     startedBrowserElementPickers,
@@ -992,6 +993,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const pendingSendsHeldByFailed = createMemo(
     () => currentPendingSends().find(pendingSendHoldsQueue)?.state === "failed",
   );
+  const pendingSendWaits = () => currentPendingSends().some((send) => send.state !== "failed");
   const pendingSendFor = (messageId: string | undefined) =>
     messageId?.startsWith(PENDING_SEND_ID_PREFIX)
       ? currentPendingSends().find((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}` === messageId)
@@ -1580,6 +1582,17 @@ export function createConversationViewScope(props: ConversationProps) {
   const typedPromptAnswersOfOpenPrompt = () => {
     const key = typedPromptAnswersKey();
     return key === null ? undefined : typedPromptAnswers.get(key);
+  };
+  const confirmingActions = new Map<string, { key: string; actionId: string }>();
+  const keepConfirmingAction = (actionId: string | undefined) => {
+    const key = openPromptKey();
+    if (key === null) return;
+    if (actionId === undefined) confirmingActions.delete(openChatKey());
+    else confirmingActions.set(openChatKey(), { key, actionId });
+  };
+  const confirmingActionOfOpenPrompt = () => {
+    const kept = confirmingActions.get(openChatKey());
+    return kept !== undefined && kept.key === openPromptKey() ? kept.actionId : undefined;
   };
   const keepUnsentPromptAnswer = (text: string | undefined) => {
     const key = openPromptKey();
@@ -2740,8 +2753,10 @@ export function createConversationViewScope(props: ConversationProps) {
       } else if (panel === "none" || isSidePanelMode(panel)) setSidePanelShown(isSidePanelMode(panel));
       if (!request || !settingsRequested) return;
       handledSettingsRequests.add(request);
-      if (request.routine) openRoutineSettings(request.routine);
-      else setActiveRightPanel("settings", agentId);
+      untrack(() => {
+        if (request.routine) openRoutineSettings(request.routine);
+        else setActiveRightPanel("settings", agentId);
+      });
     },
   );
 
@@ -2823,8 +2838,13 @@ export function createConversationViewScope(props: ConversationProps) {
       sidePanelPage: !browserExpandedOpen() && nativeBrowserPage(),
       focusPage:
         nativeBrowserPage() && takeoverPageFocusRequested() && takeoverPageFocusTabId() === props.activeBrowserTabId,
+      offersUserControl:
+        browserExpandedOpen() &&
+        nativeBrowserPage() &&
+        props.agent !== undefined &&
+        activeBrowserTab()?.id === props.activeBrowserTabId,
     }),
-    ({ agentId, browserEnabled, visible, surface, sidePanelPage, focusPage }) => {
+    ({ agentId, browserEnabled, visible, surface, sidePanelPage, focusPage, offersUserControl }) => {
       const generation = ++browserVisibilityGeneration;
       if (browserVisibilityFrame !== undefined) cancelAnimationFrame(browserVisibilityFrame);
       browserResizeObserver?.disconnect();
@@ -2835,7 +2855,7 @@ export function createConversationViewScope(props: ConversationProps) {
       browserBoundsFrame = undefined;
       if (!browserEnabled) return;
       if (!visible) {
-        void conversationRuntime(props).browser.setVisible({ visible: false, target: "main" });
+        void conversationRuntime(props).browser.setVisible({ visible: false, target: "main", offersUserControl });
         return;
       }
       const pageInset = sidePanelPage ? reserveNativeBrowserPageInset() : undefined;
@@ -2871,6 +2891,7 @@ export function createConversationViewScope(props: ConversationProps) {
               height: bounds.height,
             },
             ...(focusOnShow ? { focus: true } : {}),
+            offersUserControl,
           });
           focusOnShow = false;
         };
@@ -2969,6 +2990,10 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   });
 
+  const serverBrowserOnThisComputer = () =>
+    props.server?.kind !== "remote" ||
+    (props.server.thisComputer === true && serverSupportsCapability(props.server, "browser-view"));
+
   async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
     const emailLink = parseWebAppEmailUrl(url);
     if (emailLink && openEmailLink(emailLink)) return;
@@ -2978,7 +3003,7 @@ export function createConversationViewScope(props: ConversationProps) {
       if (
         !options.ownBrowser &&
         props.openLinksInBrowser &&
-        props.server?.kind !== "remote" &&
+        serverBrowserOnThisComputer() &&
         props.browserEnabled !== false &&
         builtInBrowserPage(url) &&
         (await openBrowserAddress(url, true))
@@ -3340,6 +3365,7 @@ export function createConversationViewScope(props: ConversationProps) {
     closeBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,
+    browserPressHold,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
     startedBrowserElementPickers,
@@ -3473,6 +3499,7 @@ export function createConversationViewScope(props: ConversationProps) {
     channel,
     pendingSendFor,
     pendingSendsHeldByFailed,
+    pendingSendWaits,
     retryPendingSend,
     editPendingSend,
     dismissPendingSend,
@@ -3556,6 +3583,8 @@ export function createConversationViewScope(props: ConversationProps) {
     keepUnsentPromptAnswer,
     keepTypedPromptAnswers,
     typedPromptAnswersOfOpenPrompt,
+    keepConfirmingAction,
+    confirmingActionOfOpenPrompt,
     keepUnsavedKey,
     handleRoutineSettingsRequest,
     setShowComposerActions,

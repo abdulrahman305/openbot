@@ -3,7 +3,13 @@ import { createWebSocketStream } from "@agentclientprotocol/sdk/experimental/ws-
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import { WebSocket } from "ws";
-import { type AcpTransport, explainAcpClose, explainAcpEnd, type ProcessEnd } from "./acp-connection";
+import {
+  type AcpFailureContext,
+  type AcpTransport,
+  explainAcpClose,
+  explainAcpEnd,
+  type ProcessEnd,
+} from "./acp-connection";
 import { PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
 import { type ProviderClientOperationError, providerFailure } from "./provider-client-effects";
 
@@ -201,9 +207,9 @@ export class RemoteAcpConnection implements AcpTransport {
     this: RemoteAcpConnection,
     error: unknown,
     ended: Deferred.Deferred<ProcessEnd> | null,
-    serverLost = false,
+    context: AcpFailureContext = "request",
   ): Effect.fn.Return<unknown, ProviderClientOperationError> {
-    return yield* explainAcpEnd(this.options.label, this.#stopping, error, ended, serverLost);
+    return yield* explainAcpEnd(this.options.label, this.#stopping, error, ended, context);
   });
 
   explainClose(error: unknown): Error {

@@ -1413,7 +1413,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 maxWidth={sidePanelMaxWidth}
                 onWidthChange={setSidePanelWidth}
                 onOpenLink={(url) => void openExternalMessageUrl(url)}
-                onOpenSharedFile={(path) => openSharedFile(path, "here")}
+                onOpenSharedFile={(path, _asWritten, cutPath) => openSharedFile(path, "here", undefined, cutPath)}
                 onOpenWorkspaceFile={previewWorkspaceAgentId() ? openWorkspaceFolderEntry : undefined}
                 onOpenWorkspaceFolder={openWorkspaceFolder}
                 onBack={sidebarFileBack() === null ? undefined : openSidebarFileBack}

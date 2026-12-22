@@ -185,6 +185,7 @@ import {
   bindingWindow,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
+  type CredentialRefusal,
   decodeRequestedTurnId,
   getArray,
   getRecord,
@@ -444,6 +445,7 @@ interface ActiveTurn {
   thinkingSnapshots: Set<string>;
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
+  modelAnswered: boolean;
   toolCalls: Map<
     string,
     {
@@ -999,6 +1001,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #promptSuggestions: () => boolean;
   readonly #compactWindow: () => number | null;
   #onApiKey = false;
+  #tokenVariable: "setting" | "environment" | null = null;
   #cliApiKey = false;
   #accountRead = false;
   readonly readHistory: ReadProviderHistory;
@@ -1569,7 +1572,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.#running) return yield* providerFailure(new Error("Claude Agent SDK is not running."));
+    if (!this.#running) {
+      if (method === "thread/start" || method === "thread/resume" || method === "turn/start")
+        return yield* this.#stoppedBeforeStart();
+      return yield* providerFailure(new Error("Claude Agent SDK is not running."));
+    }
 
     switch (method) {
       case "initialize":
@@ -1859,6 +1866,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#onApiKey = onApiKey && status.loggedIn === true;
     this.#accountRead = true;
     this.#cliApiKey = status.loggedIn === true && !this.#onApiKey && (yield* this.#billsOwnApiKey(status));
+    this.#tokenVariable = yield* this.#readTokenVariable(status);
     if (status.loggedIn !== true) return { account: null, requiresOpenaiAuth: false };
     return {
       account: {
@@ -1888,6 +1896,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       join(environment.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json"),
     );
     return !(isDynamicRecord(settings.env) && settings.env.ANTHROPIC_BASE_URL);
+  });
+
+  readonly #readTokenVariable = Effect.fn("ClaudeAgentClient.readTokenVariable")(function* (
+    this: ClaudeAgentClient,
+    status: DynamicRecord,
+  ) {
+    if (status.loggedIn !== true || status.authMethod !== "oauth_token") return null;
+    const setting = this.#environment(false);
+    const environment = { ...claudeEnvironment(this.#cli), ...setting };
+    const settings = yield* readClaudeSettingsFile(
+      join(environment.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json"),
+    );
+    const file = isDynamicRecord(settings.env) ? settings.env : {};
+    if (file.ANTHROPIC_AUTH_TOKEN || environment.ANTHROPIC_AUTH_TOKEN) return null;
+    if (file.CLAUDE_CODE_OAUTH_TOKEN) return "environment";
+    if (setting.CLAUDE_CODE_OAUTH_TOKEN) return "setting";
+    return environment.CLAUDE_CODE_OAUTH_TOKEN ? "environment" : null;
   });
 
   readonly #movesToApiKey = Effect.fn("ClaudeAgentClient.movesToApiKey")(function* (
@@ -1956,6 +1981,26 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#cliApiKey ||
       Boolean({ ...claudeEnvironment(this.#cli), ...this.#environment(this.#onApiKey) }.ANTHROPIC_API_KEY)
     );
+  }
+
+  #credentialRefusal(error: string): CredentialRefusal | null {
+    const provider = agentProviderName("claude");
+    if (this.#onApiKey)
+      return { kind: "saved-key", reason: sourceText("error.provider.accountKeySignedOut", { provider }) };
+    if (this.#usesApiKey())
+      return { kind: "variable", reason: sourceText("error.provider.claudeExternalApiKeyRefused") };
+    if (this.#tokenVariable)
+      return {
+        kind: "variable",
+        reason: sourceText(
+          this.#tokenVariable === "setting"
+            ? "error.provider.claudeEnvTokenRefusedSetting"
+            : "error.provider.claudeEnvTokenRefused",
+        ),
+      };
+    return this.#onClaudeAccount() || CLAUDE_NOT_LOGGED_IN.test(error)
+      ? { kind: "sign-in", reason: sourceText("error.provider.signInExpired", { provider }) }
+      : null;
   }
 
   #onClaudeAccount(): boolean {
@@ -2328,7 +2373,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     ]);
     if (!this.#running) {
       yield* removeQueryFiles;
-      return yield* providerFailure(new Error("Claude Agent SDK is not running."));
+      return yield* this.#stoppedBeforeStart();
     }
     if (handoff) this.#reportMcpDrops?.(this.provider, handoff.dropped);
     const mcpServers = claudeServers ? { ...(mcpConfigFile ? {} : claudeServers), ...openBotServers } : {};
@@ -2692,10 +2737,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const { notes, text, command } = readPromptText(params);
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
-    if (this.#threads.get(threadId) !== runtime)
-      return yield* providerFailure(
-        new ProviderStoppedError("Claude", sourceText("error.provider.stoppedBeforeStart", { provider: "Claude" })),
-      );
+    if (this.#threads.get(threadId) !== runtime) return yield* this.#stoppedBeforeStart();
     const turn = this.#beginTurn(runtime, turnId, false);
     const context = this.#turnContext.take(threadId, params, command ? isCompactCommand(text) : text.startsWith("/"));
     takePrompt(runtime, turnId);
@@ -3076,6 +3118,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     (effect) => Effect.ignore(effect),
   );
 
+  #stoppedBeforeStart(): ProviderClientOperationError {
+    return providerFailure(
+      new ProviderStoppedError("Claude", sourceText("error.provider.stoppedBeforeStart", { provider: "Claude" })),
+    );
+  }
+
   #turnActiveError(turn: ActiveTurn): Error {
     return turn.unprompted
       ? new ProviderTurnActiveError("Claude")
@@ -3106,6 +3154,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       thinkingSnapshots: new Set<string>(),
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
+      modelAnswered: false,
       toolCalls: new Map(),
       usageLimit: null,
       ranTools: false,
@@ -3180,7 +3229,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #holdSubagentLimit(runtime: ThreadRuntime, message: ClaudeStreamMessage): void {
     const text = messageText(message.message);
     const refusal = claudeUsageLimitRefusal(message);
-    if (isSpentBalanceDiagnostic(text) || (!refusal && !isPlanLimitDiagnostic(text))) return;
+    if (
+      (!claudeTimedRefusal(refusal, text) && isSpentBalanceDiagnostic(text)) ||
+      (!refusal && !isPlanLimitDiagnostic(text))
+    )
+      return;
     if (runtime.activeTurn && !runtime.activeTurn.unprompted) return;
     runtime.subagentLimit = {
       resetsAt: refusal?.resetsAt ?? null,
@@ -3706,7 +3759,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           break;
         case "rate_limit": {
           const refusal = claudeUsageLimitRefusal(message);
-          if (isSpentBalanceDiagnostic(text)) {
+          if (!claudeTimedRefusal(refusal ?? turn.usageLimit, text) && isSpentBalanceDiagnostic(text)) {
             turn.usageLimit = null;
             turn.balanceSpent = true;
           } else if (turn.usageLimit || refusal || isPlanLimitDiagnostic(text)) {
@@ -3930,11 +3983,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const limit = subagentLimit
         ? { resetsAt: subagentLimit.resetsAt ?? turn.usageLimit?.resetsAt ?? null, text: subagentLimit.text }
         : turn.usageLimit;
+      const limitText = limit?.text ?? `${errors.join("\n")}\n${fallback}`;
       if (
         limit &&
         !interrupted &&
         (limit.text !== null || limitError) &&
-        !isSpentBalanceDiagnostic(limit.text ?? `${errors.join("\n")}\n${fallback}`)
+        (claudeTimedRefusal(limit, limitText) || !isSpentBalanceDiagnostic(limitText))
       ) {
         this.emit("notification", {
           method: USAGE_LIMIT_METHOD,
@@ -4343,6 +4397,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               Boolean(this.#environment(this.#onApiKey).ANTHROPIC_API_KEY),
               turn.authenticationFailed && !turn.accessDenied,
             );
+      const credentialRefusal =
+        signInFailed && !turn.accessDenied && !CLAUDE_ACCESS_DENIED.test(String(error)) && runtime.firstPartyApi
+          ? this.#credentialRefusal(String(error))
+          : null;
       const crashed = message === String(error) && claudeProcessExited(error) && classifyFailure(message) === "unknown";
       this.emit("notification", {
         method: "error",
@@ -4363,6 +4421,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                     : crashed
                       ? { causeCode: "provider_exited" }
                       : {}),
+          ...(credentialRefusal ? { credentialRefusal } : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
           ...(turn.retrying && turn.retryAttempts > 0 ? { retryAttempts: turn.retryAttempts } : {}),
         },
@@ -4378,6 +4437,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           id: turn.id,
           status,
           ...(status === "completed" && turn.clearedConversation ? { handledCommand: true } : {}),
+          ...(status === "completed" && turn.modelAnswered ? { modelAnswered: true } : {}),
           ...this.#unreadSteersOf(runtime, turn, processEnds),
         },
       },
@@ -5234,6 +5294,12 @@ function claudeUsageLimitRefusal(message: ClaudeStreamMessage): { resetsAt: numb
   return { resetsAt: claudeResetSeconds(info?.resetsAt) };
 }
 
+const CLAUDE_CREDITS_OUT = /\b(?:out of (?:usage|credits)|usage credit limit)\b/iu;
+
+function claudeTimedRefusal(refusal: { resetsAt: number | null } | null, text: string): boolean {
+  return refusal?.resetsAt != null && !CLAUDE_CREDITS_OUT.test(text);
+}
+
 function claudeResetSeconds(value: unknown): number | null {
   if (!isNumber(value) || !Number.isFinite(value) || value <= 0) return null;
   return value > 100_000_000_000 ? value / 1_000 : value;
@@ -5648,6 +5714,7 @@ function recordClaudeRequest(turn: ActiveTurn, reply: unknown): void {
   const id = getString(reply, "id");
   const model = getString(reply, "model");
   if (!id || !model || model === "<synthetic>" || !isRecord(reply)) return;
+  turn.modelAnswered = true;
   turn.requestUsage.set(id, { model, usage: mergedRequestUsage(reply.usage, turn.requestUsage.get(id)?.usage) });
 }
 

@@ -452,9 +452,10 @@ try {
       const { agents } = current();
       const agent = await runCauseEffect(
         agents.createAgentProfile({
-          name: "Night watch",
+          name: "OpenBot",
+          setupGuide: true,
           description: "Checks the logs.",
-          avatarSeed: "hide",
+          avatarSeed: "openbot:face:243",
           avatarHue: null,
         }),
       );
@@ -554,6 +555,19 @@ try {
     return { hidden: hiddenIds(read.body), routineActive: routineOf()?.active };
   });
 
+  await step("The owner cannot delete the hidden setup agent from a protocol 7 client", async () => {
+    const response = await call("DELETE", TEAM_API_ROUTES.agent.one(setup.agentId), { token: ownerToken });
+    assert.equal(response.status, 409);
+    assert.deepEqual(snapshotIds(current().agents.listHiddenAgents()), [setup.agentId]);
+    assert.equal(
+      current()
+        .agents.listAgents()
+        .find((agent) => agent.id === setup.agentId)?.setupGuide,
+      true,
+    );
+    return { status: response.status };
+  });
+
   await step("hidden: the agent answers a message", async () => {
     const { agents, mailbox } = current();
     const sent = await call("POST", TEAM_API_ROUTES.agent.messages(setup.agentId), {
@@ -620,6 +634,12 @@ try {
     await stopHost();
     host = await startHost();
     assert.deepEqual(snapshotIds(current().agents.listHiddenAgents()), []);
+    assert.equal(
+      current()
+        .agents.listAgents()
+        .find((agent) => agent.id === setup.agentId)?.setupGuide,
+      true,
+    );
     const read = await hidden(AGENT_HIDDEN_ROUTES.read, setup.memberToken, {});
     assert.deepEqual(hiddenIds(read.body), []);
     return { hidden: [] };

@@ -6,21 +6,17 @@ import { type Client, ClientSideConnection, ndJsonStream } from "@agentclientpro
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
-import { AgentProcessExitError, type DiagnosticOrigin } from "./agent-client";
+import { AgentProcessExitError, type DiagnosticOrigin, ProviderExitedBeforeStartError } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./cli";
 import { LineTooLongError, limitLineLength, PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
 import type { SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
-import {
-  type ProviderClientOperationError,
-  providerCall,
-  providerFailure,
-  providerSync,
-} from "./provider-client-effects";
+import { type ProviderClientOperationError, providerFailure, providerSync } from "./provider-client-effects";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { registerProviderProcess } from "./provider-processes";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { createDiagnosticStream } from "./stderr-diagnostics";
+import { reportsWindowsFileBlock } from "./windows-file-block";
 import { endProcessTree } from "./windows-process-tree";
 
 const EXIT_REPORT_WAIT_MS = 2_000;
@@ -32,6 +28,7 @@ export interface ProcessEnd {
   ending: string;
   detail: string | null;
 }
+export type AcpFailureContext = "beforePrompt" | "serverLost" | "request";
 
 export interface AcpTransport {
   readonly running: boolean;
@@ -46,7 +43,7 @@ export interface AcpTransport {
   explainEnd(
     error: unknown,
     ended: Deferred.Deferred<ProcessEnd> | null,
-    serverLost?: boolean,
+    context?: AcpFailureContext,
   ): Effect.Effect<unknown, ProviderClientOperationError>;
   explainClose(error: unknown): Error;
 }
@@ -76,6 +73,7 @@ export class AcpConnection implements AcpTransport {
   #lastOutputAt = 0;
   #lastStdoutAt = 0;
   readonly #stoppedProcesses = new WeakSet<StreamedProcess>();
+  readonly #unexpectedExits = new WeakSet<Deferred.Deferred<ProcessEnd>>();
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null && !this.#stopping;
@@ -137,7 +135,9 @@ export class AcpConnection implements AcpTransport {
     const wrote = () => {
       this.#lastOutputAt = Date.now();
     };
+    let answered = false;
     child.stdout.on("data", () => {
+      answered = true;
       wrote();
       this.#lastStdoutAt = this.#lastOutputAt;
     });
@@ -199,7 +199,9 @@ export class AcpConnection implements AcpTransport {
       emit: (message) => {
         lastDiagnostic = message;
         if (crashDiagnostic === null && CRASH_LINE.test(message)) crashDiagnostic = message;
-        if (causeDiagnostic === null && this.options.causeLine?.(message)) causeDiagnostic = message;
+        const blockedBeforeAnswer = !answered && reportsWindowsFileBlock(message);
+        if (causeDiagnostic === null && (blockedBeforeAnswer || this.options.causeLine?.(message)))
+          causeDiagnostic = message;
         this.options.diagnostic(message, { duringStop: this.#stoppedProcesses.has(child), stderr: true });
       },
     });
@@ -225,6 +227,7 @@ export class AcpConnection implements AcpTransport {
     );
     child.once("error", (error) => this.#fail(error, child));
     child.once("exit", (code, signal) => {
+      if (this.#process === child && !this.#stopping) this.#unexpectedExits.add(ended);
       const suffix = signal ? `signal ${signal}` : `code ${code ?? "unknown"}`;
       this.#fail(new Error(`ACP process exited with ${suffix}.`), child);
     });
@@ -276,9 +279,16 @@ export class AcpConnection implements AcpTransport {
     this: AcpConnection,
     error: unknown,
     ended: Deferred.Deferred<ProcessEnd> | null,
-    serverLost = false,
+    context: AcpFailureContext = "request",
   ): Effect.fn.Return<unknown, ProviderClientOperationError> {
-    return yield* explainAcpEnd(this.options.label, this.#stopping, error, ended, serverLost);
+    return yield* explainAcpEnd(
+      this.options.label,
+      this.#stopping,
+      error,
+      ended,
+      context,
+      ended !== null && this.#unexpectedExits.has(ended),
+    );
   });
 
   explainClose(error: unknown): Error {
@@ -308,19 +318,28 @@ export const explainAcpEnd = Effect.fn("AcpConnection.explainAcpEnd")(function* 
   stopping: boolean,
   error: unknown,
   ended: Deferred.Deferred<ProcessEnd> | null,
-  serverLost = false,
+  context: AcpFailureContext = "request",
+  unexpectedExit = false,
 ): Effect.fn.Return<unknown, ProviderClientOperationError> {
-  if (!ended || stopping || (!serverLost && !isClosedConnection(error))) return yield* providerSync(() => error);
-  const ending = yield* Deferred.await(ended).pipe(
-    Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.succeed(null) }),
-  );
-  if (ending === null) return yield* providerSync(() => error);
-  return yield* providerCall(
-    () =>
-      new AgentProcessExitError(`${label()} stopped before it answered (${ending.ending}).`, ending.detail, {
-        cause: error,
-      }),
-  );
+  if (!ended || (context !== "serverLost" && !isClosedConnection(error)))
+    return yield* providerSync(() => error);
+  const ending = stopping
+    ? null
+    : yield* Deferred.await(ended).pipe(
+        Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.succeed(null) }),
+      );
+  return yield* providerSync(() => {
+    const exit = ending
+      ? new AgentProcessExitError(
+          `${label()} stopped before it answered (${ending.ending}).`,
+          ending.detail,
+          { cause: error },
+        )
+      : null;
+    if (context === "beforePrompt" && unexpectedExit)
+      return new ProviderExitedBeforeStartError(label(), exit);
+    return exit ?? error;
+  });
 });
 
 export function explainAcpClose(
