@@ -1178,6 +1178,7 @@ export function createConversationViewScope(props: ConversationProps) {
     timelineIndexById,
     scrollToIndex: (index) => messageVirtualizer.scrollToIndex(index),
     followsLatest: () => stickToLatest,
+    readerInputSince: (time) => readerDragging || (readerIntent?.at ?? 0) >= time,
     leaveLatest,
     placed: (element) => {
       updateScrollFade(element);
@@ -2299,6 +2300,7 @@ export function createConversationViewScope(props: ConversationProps) {
           };
           unreadOpening = { ...unreadOpening, pending: false, holding: false };
           stickToLatest = false;
+          readingPlace.leaveAnswerStart();
           if (latestScrollFrame !== undefined) cancelAnimationFrame(latestScrollFrame);
           if (latestScrollSettleFrame !== undefined) cancelAnimationFrame(latestScrollSettleFrame);
           latestScrollFrame = undefined;
@@ -2468,6 +2470,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const blocks = scrollElement ? messageTextBlocks(scrollElement, messageId) : [];
     const firstBlock = blocks[0];
     if (!firstBlock) return false;
+    readingPlace.leaveAnswerStart();
     stickToLatest = false;
     unreadOpening.holding = false;
     const range = highlightQuotedText(blocks, text);
@@ -2567,10 +2570,10 @@ export function createConversationViewScope(props: ConversationProps) {
         const cardWaits = requiredInteractionScrollTop(element) !== undefined;
         const start = readerMoved() || cardWaits ? undefined : answerStartOffset(element, messageId);
         if (settle) {
-          if (!stickToLatest && start !== undefined) element.scrollTop = start;
+          if (!stickToLatest && start !== undefined) readingPlace.showAnswerStart(element, start);
         } else if (start !== undefined && !readerLeftLatest && start < element.scrollHeight - element.clientHeight) {
           leaveLatest();
-          element.scrollTop = start;
+          readingPlace.showAnswerStart(element, start);
           place(true);
         } else if (stickToLatest) glideConversationBottom(element);
         updateScrollFade(element);
@@ -3031,6 +3034,7 @@ export function createConversationViewScope(props: ConversationProps) {
     updateVirtualScrollMargin();
   };
   function setStickToLatest(value: boolean) {
+    readingPlace.leaveAnswerStart();
     if (!value) {
       leaveLatest();
       return;
@@ -3053,11 +3057,12 @@ export function createConversationViewScope(props: ConversationProps) {
     stopChatGlides();
   }
   function readerFocusIn() {
-    if (readerDragging || !scrollElement) return;
+    if (readerDragging || !scrollElement || scrollElement.scrollTop === lastScrollTop) return;
+    readingPlace.leaveAnswerStart();
     if (scrollElement.scrollTop < lastScrollTop) {
       stopFollowingLatest();
       updateScrollFade(scrollElement);
-    } else if (scrollElement.scrollTop > lastScrollTop) unreadOpening.holding = false;
+    } else unreadOpening.holding = false;
   }
   function readerAboveShrinkingContent(element: HTMLDivElement): boolean {
     const maxScrollTop = element.scrollHeight - element.clientHeight;
