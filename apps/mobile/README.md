@@ -1212,6 +1212,8 @@ store build:
 - `modules/`, `plugins/`, `certs/`, `assets/sounds`, and the assets that `app.json` names.
 - A native dependency, and a file in the root `patches/` folder.
 - The share extension code (`src/features/share/extension/share-sender.ts`).
+- The names that iOS shows for the widgets and shortcuts, and their translations
+  (`plugins/native-names.json`). See [docs/i18n.md](../../docs/i18n.md#names-that-ios-shows).
 
 `mobile:release:patch` changes `version`, so it starts a new runtime version. An update goes only to
 the store version that `app.json` has now.

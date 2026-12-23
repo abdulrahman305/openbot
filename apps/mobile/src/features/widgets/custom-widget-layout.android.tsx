@@ -483,10 +483,16 @@ function customWidgetLayout(props: CustomWidgetProps, environment: WidgetEnviron
       }
     };
     const backdrop = tree.art ? artOf(tree.art) : design.picture && design.dim <= 0 ? props.dir + design.picture : "";
+    const seeThrough = dark ? design.seeThrough?.dark : design.seeThrough?.light;
     return (
       <Box
         contentAlignment="topStart"
-        modifiers={[fillMaxSize(), background(colorOf(design.background)), cornerRadius(24), open(card.url)]}
+        modifiers={[
+          fillMaxSize(),
+          background(seeThrough ?? colorOf(design.background)),
+          cornerRadius(24),
+          open(card.url),
+        ]}
       >
         {backdrop ? (
           <Image key="backdrop" source={{ uri: backdrop }} contentScale="crop" modifiers={[fillMaxSize()]} />
