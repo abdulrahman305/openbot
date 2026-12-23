@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot gagal mendaftarkan server MCP di konfigurasi Codex. Pastikan config.toml Codex valid dan dapat ditulisi, lalu mulai ulang OpenBot.",
   "error.provider.computerUseConfig":
     "OpenBot gagal mendaftarkan Kendali Komputer di konfigurasi Codex. Pastikan config.toml Codex valid dan dapat ditulisi, lalu mulai ulang OpenBot. Anda dapat menonaktifkan Kendali Komputer di pengaturan rekan tim untuk melanjutkan tanpa fitur ini.",
+  "error.provider.codexSettingsRefused":
+    "Codex tidak menerima pengaturannya. Perbaiki masalah di bawah, lalu kirim ulang pesan Anda.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex tidak menerima pengaturannya. Perbaiki masalah di bawah, lalu kirim ulang pesan Anda.\n{detail}\nAnda dapat menonaktifkan Kendali Komputer di pengaturan rekan tim untuk melanjutkan tanpa fitur ini.",
   "error.provider.codexUnresponsive": "Codex berhenti merespons sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpUnresponsive": "{provider} tidak merespons tepat waktu sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpSignInLost":
@@ -14,6 +18,8 @@ export const messages = {
     "{provider} menolak pesan sehingga OpenBot mengakhiri prosesnya. Kirim ulang pesan Anda.",
   "error.provider.acpServerLost": "Koneksi {provider} terputus. Kirim ulang pesan Anda.",
   "error.provider.acpServerLostEnded": "Koneksi {provider} terputus sehingga OpenBot mengakhiri prosesnya.",
+  "error.provider.acpModelLimited":
+    "{provider} tidak dapat menjalankan model ini saat ini. Coba lagi sebentar lagi, atau pilih model lain.",
   "error.provider.acpSettingsTimedOut": "{provider} tidak merespons tepat waktu. Coba lagi sebentar lagi.",
   "error.provider.acpPlanUsedUp":
     "Menurut {provider}, kuota paket Anda sudah habis. Pilih model lain atau tingkatkan paket {provider} Anda.",
@@ -226,7 +232,6 @@ export const messages = {
   "error.provider.cliBusyRetry": "CLI {provider} sedang memproses giliran. Tunggu hingga selesai, lalu coba lagi.",
   "error.provider.cliSigningIn":
     "CLI {provider} sedang dalam proses masuk. Selesaikan atau batalkan proses masuk, lalu perbarui.",
-  "error.provider.cliBusyUpdate": "CLI {provider} sedang memproses giliran. Tunggu hingga selesai, lalu perbarui.",
   "error.provider.cliSelectFailed": "OpenBot gagal memilih CLI terkelola yang terinstal.",
   "error.provider.noAuthenticatedAccount": "{provider} tidak memberikan akun yang terautentikasi.",
   "error.provider.codexModelProvider":
@@ -439,6 +444,10 @@ export const messages = {
     "Cursor tidak mengirim daftar modelnya. Pilih Hubungkan untuk masuk lagi ke Cursor. Jika pesan ini tetap muncul, pastikan paket Cursor Anda mencakup model.",
   "error.provider.geminiNoModels":
     "Gemini tidak mengirim daftar modelnya. Pilih Hubungkan untuk masuk lagi dengan Google. Jika pesan ini tetap muncul, pastikan akun Google Anda dapat menggunakan Gemini.",
+  "error.provider.geminiModelsVerifyAccount":
+    "Google harus memverifikasi akun Google ini sebelum Gemini dapat menggunakannya. Masuk ke aplikasi Google Antigravity dengan akun ini dan selesaikan langkah verifikasinya. Lalu pilih Hubungkan.",
+  "error.provider.geminiModelsAccountRefused":
+    "Google tidak mengizinkan akun Google ini menggunakan Gemini. Masuk lagi dengan akun ini tidak membantu. Pilih Hubungkan dan masuk dengan akun Google lain.",
   "error.provider.clineArchivePath": "Arsip Cline memiliki jalur yang tidak sesuai.",
   "error.provider.clinePackageMismatch": "Paket Cline tidak sesuai dengan katalog runtime.",
   "error.provider.clineChecksum": "Checksum runtime Cline tidak cocok.",
@@ -518,6 +527,8 @@ export const messages = {
     "Model tidak menerima obrolan ini karena riwayat tersimpannya memuat dua hasil untuk satu panggilan alat. OpenBot memulai sesi {provider} baru dengan riwayat obrolan. Coba lagi.",
   "error.provider.codexHistoryItemMissing":
     "Codex gagal melanjutkan obrolan ini karena ada item yang hilang dari riwayat tersimpan. OpenBot memulai sesi Codex baru dengan riwayat obrolan. Coba lagi.",
+  "error.provider.codexHistoryStepIncomplete":
+    "Codex gagal melanjutkan obrolan ini karena ada langkah yang belum lengkap di riwayat tersimpan. Pesan Anda berikutnya masuk ke sesi Codex baru dengan riwayat obrolan. Coba lagi.",
   "error.provider.codexRequestRefused":
     "{provider} menolak permintaan untuk obrolan ini tanpa memberikan alasan. Ini dapat terjadi pada obrolan panjang dengan banyak gambar. OpenBot memulai sesi {provider} baru dengan riwayat obrolan. Coba lagi.",
   "error.provider.codexSafetyBlocked":
@@ -534,6 +545,14 @@ export const messages = {
     "{provider} memblokir pesan ini karena aturan keamanannya. Agen kini tidak melihat pesan ini sehingga pesan berikutnya tidak terhambat. Kirim ulang permintaan dengan kata-kata lain.",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} memblokir pesan ini karena aturan keamanannya. Jika {provider} juga memblokir pesan berikutnya, mulai obrolan baru.",
+  "error.provider.claudeSafetyBlockedDroppedAdvice":
+    "{provider} memblokir pesan ini karena aturan keamanannya. Agen kini tidak melihat pesan ini. Kirim ulang permintaan dengan kata-kata lain. Jika {provider} juga memblokir pesan berikutnya, mulai obrolan baru.",
+  "error.provider.claudeSafetyBlockedKeptAdvice":
+    "{provider} memblokir pesan ini karena aturan keamanannya. Kirim ulang permintaan dengan kata-kata lain. Jika {provider} juga memblokir pesan berikutnya, mulai obrolan baru.",
+  "error.provider.claudeSafetyBlockedThreadAdvice":
+    "{provider} memblokir pesan ini karena aturan keamanannya. Kirim ulang permintaan dengan kata-kata lain. Jika {provider} juga memblokir pesan berikutnya, gunakan utas samping baru, atau mulai percakapan baru di pengaturan saluran.",
+  "error.provider.claudeSafetyBlockedLinkedChatAdvice":
+    "{provider} memblokir pesan ini karena aturan keamanannya. Kirim ulang permintaan dengan kata-kata lain. Jika {provider} juga memblokir pesan berikutnya, pilih penyedia lain untuk agen.",
   "error.provider.codexAudioRefused":
     "Model ini tidak dapat mendengarkan audio sehingga tidak menerima suara dalam obrolan ini. OpenBot memulai sesi Codex baru dengan riwayat obrolan. Untuk melanjutkan, kirim ulang permintaan dan minta agen bekerja tanpa suara tersebut. Untuk memeriksa suara, pilih model yang dapat mendengarkan audio di menu model agen.",
   "error.provider.codexAudioUnreadable":
@@ -610,6 +629,8 @@ export const messages = {
     "Google harus memverifikasi akun Google ini sebelum Gemini dapat menggunakannya. Di tab Antigravity pertama di browser Anda, klik “Verify” dan selesaikan langkah-langkah Google. Lalu coba lagi.",
   "error.provider.geminiSignInAccountRefused":
     "Google tidak mengizinkan akun Google ini menggunakan Gemini. Tab Antigravity pertama di browser Anda menunjukkan alasannya. Perbaiki masalah di halaman itu, atau gunakan akun Google lain. Lalu coba lagi.",
+  "error.provider.geminiSignInCheckUnreachable":
+    "Gemini tidak dapat menghubungi Google untuk memeriksa status masuk. Periksa koneksi jaringan komputer yang menjalankan OpenBot, dan VPN atau proksinya jika digunakan. Lalu coba lagi.",
   "error.provider.geminiSignInGoogleUnreachable":
     "Google menerima proses masuk, tetapi setelah itu Gemini tidak dapat menghubungi Google. Periksa koneksi jaringan komputer yang menjalankan OpenBot, dan proksinya jika digunakan. Lalu coba lagi.",
   "error.provider.geminiSignInSetupFailed":
@@ -624,6 +645,10 @@ export const messages = {
     "Layanan model menolak permintaan. Pilih model lain atau periksa akses Anda ke model ini di layanan tersebut.",
   "error.provider.modelServiceRefusedReason":
     "Layanan model menolak permintaan: {reason}. Pilih model lain atau periksa akses Anda ke model ini di layanan tersebut.",
+  "error.provider.openrouterGuardrailBlocked":
+    "Perlindungan OpenRouter terhadap injeksi prompt memblokir permintaan ini. Kunci Anda berfungsi. Di openrouter.ai, atur Prompt injection detection ke Flag atau Off. Obrolan atau utas ini menyimpan teks yang diblokir. Jika tidak bisa mengubah setelan ini, lanjutkan di yang baru.",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "Perlindungan OpenRouter terhadap injeksi prompt memblokir permintaan ini. Kunci Anda berfungsi. Di openrouter.ai, atur Prompt injection detection ke Flag atau Off. Obrolan atau utas ini menyimpan teks yang diblokir. Jika tidak bisa mengubah setelan ini, lanjutkan di yang baru.\nPola: {patterns}",
   "error.provider.messageTooLarge":
     "OpenBot menghentikan {provider} karena mengirim pesan berukuran lebih dari {limit} MB.",
   "error.provider.customAgentIdInvalid":

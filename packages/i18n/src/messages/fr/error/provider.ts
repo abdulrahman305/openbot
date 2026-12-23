@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot n’a pas pu enregistrer les serveurs MCP dans la configuration de Codex. Vérifiez que votre fichier config.toml de Codex est valide et accessible en écriture, puis redémarrez OpenBot.",
   "error.provider.computerUseConfig":
     "OpenBot n’a pas pu enregistrer Computer Use dans la configuration de Codex. Vérifiez que votre fichier config.toml de Codex est valide et accessible en écriture, puis redémarrez OpenBot. Vous pouvez désactiver Computer Use dans les réglages du coéquipier pour continuer sans.",
+  "error.provider.codexSettingsRefused":
+    "Codex n’a pas accepté ses réglages. Corrigez le problème ci-dessous, puis renvoyez le message.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex n’a pas accepté ses réglages. Corrigez le problème ci-dessous, puis renvoyez le message.\n{detail}\nVous pouvez désactiver Computer Use dans les réglages du coéquipier pour continuer sans.",
   "error.provider.codexUnresponsive": "Codex ne répondait plus, OpenBot a donc arrêté son processus.",
   "error.provider.acpUnresponsive": "{provider} n’a pas répondu à temps, OpenBot a donc arrêté son processus.",
   "error.provider.acpSignInLost":
@@ -14,6 +18,8 @@ export const messages = {
     "{provider} a refusé un message, OpenBot a donc arrêté son processus. Renvoyez votre message.",
   "error.provider.acpServerLost": "{provider} a perdu sa connexion. Renvoyez votre message.",
   "error.provider.acpServerLostEnded": "{provider} a perdu sa connexion, OpenBot a donc arrêté son processus.",
+  "error.provider.acpModelLimited":
+    "{provider} ne peut pas utiliser ce modèle pour le moment. Réessayez dans un instant ou choisissez un autre modèle.",
   "error.provider.acpSettingsTimedOut": "{provider} n’a pas répondu à temps. Réessayez dans un instant.",
   "error.provider.acpPlanUsedUp":
     "{provider} indique que votre forfait est épuisé. Choisissez un autre modèle ou passez à un forfait {provider} supérieur.",
@@ -243,7 +249,6 @@ export const messages = {
   "error.provider.cliBusyRetry": "La CLI {provider} traite un tour. Attendez la fin, puis réessayez.",
   "error.provider.cliSigningIn":
     "La CLI {provider} est en cours de connexion. Terminez ou annulez la connexion, puis mettez à jour.",
-  "error.provider.cliBusyUpdate": "La CLI {provider} traite un tour. Attendez la fin, puis mettez à jour.",
   "error.provider.cliSelectFailed": "OpenBot n’a pas pu sélectionner la CLI gérée installée.",
   "error.provider.noAuthenticatedAccount": "{provider} n’a renvoyé aucun compte authentifié.",
   "error.provider.codexModelProvider":
@@ -456,6 +461,10 @@ export const messages = {
     "Cursor n’a pas envoyé sa liste de modèles. Choisissez « Connecter » pour vous reconnecter à Cursor. Si ce message reste, vérifiez que votre forfait Cursor inclut des modèles.",
   "error.provider.geminiNoModels":
     "Gemini n’a pas envoyé sa liste de modèles. Choisissez « Connecter » pour vous reconnecter avec Google. Si ce message reste, vérifiez que votre compte Google peut utiliser Gemini.",
+  "error.provider.geminiModelsVerifyAccount":
+    "Google doit vérifier ce compte Google avant que Gemini puisse l’utiliser. Connectez-vous à l’application Google Antigravity avec ce compte et terminez les étapes de vérification. Choisissez ensuite « Connecter ».",
+  "error.provider.geminiModelsAccountRefused":
+    "Google ne permet pas à ce compte Google d’utiliser Gemini. Vous reconnecter avec ce compte ne résout rien. Choisissez « Connecter » et connectez-vous avec un autre compte Google.",
   "error.provider.clineArchivePath": "L’archive Cline contient un chemin inattendu.",
   "error.provider.clinePackageMismatch":
     "Le paquet Cline ne correspond pas au catalogue des environnements d’exécution.",
@@ -536,6 +545,8 @@ export const messages = {
     "Le modèle n’a pas accepté cette conversation, car son historique enregistré contient deux résultats pour un seul appel d’outil. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
   "error.provider.codexHistoryItemMissing":
     "Codex n’a pas pu continuer cette conversation, car un élément manque dans son historique enregistré. OpenBot a ouvert une nouvelle session Codex avec l’historique de la conversation. Réessayez.",
+  "error.provider.codexHistoryStepIncomplete":
+    "Codex n’a pas pu continuer cette conversation, car une étape de son historique enregistré est incomplète. Votre prochain message ira à une nouvelle session Codex avec l’historique de la conversation. Réessayez.",
   "error.provider.codexRequestRefused":
     "{provider} a refusé la requête de ce chat sans en donner la cause. Cela peut arriver dans un long chat avec beaucoup d'images. OpenBot a démarré une nouvelle session {provider} avec l'historique du chat. Réessayez.",
   "error.provider.codexSafetyBlocked":
@@ -552,6 +563,14 @@ export const messages = {
     "{provider} a bloqué ce message à cause de ses règles de sécurité. L'agent ne voit plus ce message, il ne bloque donc pas vos prochains messages. Renvoyez votre demande avec d'autres mots.",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} a bloqué ce message à cause de ses règles de sécurité. Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
+  "error.provider.claudeSafetyBlockedDroppedAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité. L’agent ne voit plus ce message. Renvoyez votre demande avec d’autres mots. Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
+  "error.provider.claudeSafetyBlockedKeptAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité. Renvoyez votre demande avec d’autres mots. Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
+  "error.provider.claudeSafetyBlockedThreadAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité. Renvoyez votre demande avec d’autres mots. Si {provider} bloque aussi vos prochains messages, utilisez un nouveau fil secondaire ou démarrez une nouvelle conversation dans les réglages du canal.",
+  "error.provider.claudeSafetyBlockedLinkedChatAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité. Renvoyez votre demande avec d’autres mots. Si {provider} bloque aussi vos prochains messages, choisissez un autre fournisseur pour l’agent.",
   "error.provider.codexAudioRefused":
     "Ce modèle ne peut pas écouter l’audio, il n’a donc pas accepté le son de ce chat. OpenBot a démarré une nouvelle session Codex avec l’historique du chat. Pour continuer, renvoyez votre demande et demandez à l’agent de travailler sans le son. Pour vérifier le son, choisissez dans le menu des modèles de l’agent un modèle qui peut écouter l’audio.",
   "error.provider.codexAudioUnreadable":
@@ -628,6 +647,8 @@ export const messages = {
     "Google doit vérifier ce compte Google avant que Gemini puisse l’utiliser. Dans le premier onglet Antigravity de votre navigateur, cliquez sur « Verify » et terminez les étapes Google. Puis réessayez.",
   "error.provider.geminiSignInAccountRefused":
     "Google ne permet pas à ce compte Google d’utiliser Gemini. Le premier onglet Antigravity de votre navigateur indique la raison. Corrigez le problème sur cette page ou utilisez un autre compte Google. Puis réessayez.",
+  "error.provider.geminiSignInCheckUnreachable":
+    "Gemini n’a pas pu joindre Google pour vérifier la connexion au compte. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, et son VPN ou son proxy s’il en utilise un. Puis réessayez.",
   "error.provider.geminiSignInGoogleUnreachable":
     "Google a accepté la connexion, mais Gemini n’a ensuite pas pu joindre Google. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, et son proxy s’il en utilise un. Puis réessayez.",
   "error.provider.geminiSignInSetupFailed":
@@ -642,6 +663,10 @@ export const messages = {
     "Le service du modèle a refusé la requête. Choisissez un autre modèle ou vérifiez votre accès à ce modèle auprès du service.",
   "error.provider.modelServiceRefusedReason":
     "Le service du modèle a refusé la requête : {reason}. Choisissez un autre modèle ou vérifiez votre accès à ce modèle auprès du service.",
+  "error.provider.openrouterGuardrailBlocked":
+    "La protection d'OpenRouter contre l'injection de prompt a bloqué la demande. Votre clé fonctionne. Sur openrouter.ai, réglez Prompt injection detection sur Flag ou Off. Ce chat ou ce fil garde le texte bloqué. Si vous ne pouvez pas changer ce réglage, continuez dans un nouveau.",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "La protection d'OpenRouter contre l'injection de prompt a bloqué la demande. Votre clé fonctionne. Sur openrouter.ai, réglez Prompt injection detection sur Flag ou Off. Ce chat ou ce fil garde le texte bloqué. Si vous ne pouvez pas changer ce réglage, continuez dans un nouveau.\nMotifs : {patterns}",
   "error.provider.messageTooLarge": "OpenBot a arrêté {provider}, car il a envoyé un message de plus de {limit} Mo.",
   "error.provider.customAgentIdInvalid":
     "Un ID d’agent ne peut contenir que des lettres minuscules, des chiffres ou `-`, et ne peut pas être l’ID d’un fournisseur intégré.",

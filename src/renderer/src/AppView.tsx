@@ -18,8 +18,11 @@ import { useUpdates } from "./features/updates/updates-context";
 import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
+import { startupWindow } from "./features/window/startup-window";
+import { forgetSavedWindow } from "./features/window/startup-window-store";
 import { useI18n } from "./i18n-context";
 import { AccountLogin, InitialSetup, LanguageStep, WorkspaceFirstRun } from "./lazy-views";
+import { nativeBrowserPageShown } from "./native-browser-page";
 import { usePlatform } from "./platform";
 import { reportWorkspaceReady } from "./renderer-timing";
 import { startupLoadingScene } from "./startup-animation-preference";
@@ -47,7 +50,7 @@ export function AppAccessGate() {
   const detection = useProviderDetection();
   const settings = useSettings();
   const { joinRemoteDuringSetup, openServerDuringSetup } = useServerSelection();
-  const { servers, activeServerId } = useServers();
+  const { servers, activeServerId, holdVersionNotices } = useServers();
   const resume = createMemo(() => {
     const target = setup.firstChat();
     return target?.action === "resuming" &&
@@ -68,6 +71,12 @@ export function AppAccessGate() {
   const splashShownAtMount = !platform.landingPreview && !startsAfterRestart();
   if (!splashShownAtMount) startupSplashPlayed = true;
   const [splashShown, setSplashShown] = createSignal(splashShownAtMount);
+  createEffect(
+    () => splashShown() || nativeBrowserPageShown(),
+    (toastsCovered) => {
+      holdVersionNotices(toastsCovered);
+    },
+  );
   const splashExit = () => {
     if (platform.secondaryWindow) return undefined;
     if (startupSplashPlayed) return "fade";
@@ -87,6 +96,12 @@ export function AppAccessGate() {
     () => auth.centralAuth().status === "signed_in" && !languageStep.done(),
     (complete) => {
       if (complete) languageStep.complete();
+    },
+  );
+  createEffect(
+    () => auth.centralAuth().status === "signed_out",
+    (signedOut) => {
+      if (signedOut) forgetSavedWindow();
     },
   );
   createEffect(started, (ready) => {
@@ -160,6 +175,7 @@ export function AppAccessGate() {
                     <WorkspaceShell
                       account={account}
                       behindSplash={splashMoving}
+                      splashShown={splashShown}
                       onStartupReady={() => setWorkspaceReady(true)}
                     />
                   }
@@ -215,6 +231,7 @@ export function AppAccessGate() {
               <WorkspaceShell
                 account={account}
                 behindSplash={splashMoving}
+                splashShown={splashShown}
                 onStartupReady={() => setWorkspaceReady(true)}
               />
             </Show>
@@ -258,7 +275,8 @@ export function AppAccessGate() {
         <AppLoadingScreen
           label={t("app.loading")}
           title={t("app.loading")}
-          scene={startupLoadingScene()}
+          scene={platform.secondaryWindow ? "quiet" : startupLoadingScene()}
+          appWindow={startupWindow()}
           ready={splashReady()}
           exit={splashExit()}
           onMountViews={() => setSplashOpen(true)}

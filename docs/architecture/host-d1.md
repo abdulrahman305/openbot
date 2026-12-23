@@ -571,7 +571,7 @@ where the `HOST_DB` session starts:
 | New or evicted object, last change less than 5 minutes ago | `first-primary` |
 | New or evicted object, client host bookmark | The client host bookmark |
 | New or evicted object, client with only the main bookmark | `first-primary` |
-| New or evicted object, client with no bookmark | `first-unconstrained` |
+| New or evicted object, client with no bookmark | `first-unconstrained`; an empty list is not read again |
 | New or evicted object, list over the live socket | `first-primary` |
 
 The object keeps the time of a change in SQLite (`host_list_change`, 1 row), so an eviction between a
@@ -1349,7 +1349,9 @@ server credit grant and an expired remote session, and the retention cron with a
 session. With the gate off, each flow sends the same SQL, in the same order, to the same database as
 the code before this step. The baseline is
 `apps/auth-api/scripts/host-d1-write-outer-wiring.unset.json`; `--write-baseline` writes it again.
-With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1,
+With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1.
+The hosted server list is the exception: it reads a `HOST_DB` replica with the
+[bookmark rule](#bookmarks-for-each-database) of the request. Also,
 the flows give the same results as with the gate off, and the Signal cron sends the host outbox
 event. The only host table statements on the main D1 are the main prunes of `remote_sessions`.
 Both crons delete the expired remote session on the `HOST_DB` primary with a bounded `LIMIT`, and
@@ -1512,9 +1514,13 @@ they read `HOST_DB`:
   first a `HOST_DB` replica, then the `HOST_DB` primary for the sessions that the replica does not
   find. The result only selects the host state objects to ask, and their answer decides if the
   session is valid.
-- With `HOST_TRUTH_SOURCE` `object`, the `remote_hosts` read of `#objectHost` (host tickets) and
-  `#peerHost` (peer tickets and peer resume claims): first a `HOST_DB` replica, then the `HOST_DB`
-  primary when the replica has no row. The host truth replaces the same values as for `#truthHosts`.
+- With `HOST_TRUTH_SOURCE` `object`, `#objectHost` (host tickets) and `#peerHost` (peer tickets and
+  peer resume claims) use only the host truth and read no `remote_hosts` row, with two exceptions:
+  - `#peerHost` reads the row when the object gives no answer: first a `HOST_DB` replica, then the
+    `HOST_DB` primary. When there is no row, the host is unknown and the answer is 404. When there is
+    a row, the answer is 503. The hosted absence cache keeps an unknown peer host for 60 seconds.
+  - `#signalFailure` reads the last Signal home failure from a `HOST_DB` replica, only when the host
+    does not keep its Signal home.
 - The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`): a `HOST_DB` replica, as the
   main D1 replica before. The host truth gives the owner, the epoch, the token hash, the device key
   and the Signal home, and these values replace the values of the row.

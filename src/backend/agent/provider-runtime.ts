@@ -63,6 +63,7 @@ import {
   cliSpawnTarget,
   forgetLoginPath,
   forgetWindowsLookups,
+  isCompleteCodex,
   isVersion,
   isWindowsBlockedCopy,
   loginShellUnread,
@@ -135,6 +136,7 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
 import { ModelCatalog } from "./model-catalog";
 import { startMuseDeviceLogin } from "./muse-login";
+import { PROVIDER_MISSING_KEYS } from "./new-agent-refusal";
 import type { PoolCandidate } from "./provider-account-pool";
 import type { ProviderAccountStore, StoredProviderAccount } from "./provider-account-store";
 import { defaultUsageModel, ownApiKeyNotice, ProviderAccountFailed, ProviderAccounts } from "./provider-accounts";
@@ -158,6 +160,7 @@ import {
   MCP_PROVIDER_FAILURE_TEXT,
   mcpProviderFailureKind,
 } from "./provider-diagnostics";
+import type { SessionHistoryEnvironment } from "./provider-session-history";
 import {
   isProviderTimeout,
   orNewSavedSignIn,
@@ -271,6 +274,14 @@ function userMustFixStart(reason: string | null | undefined): reason is string {
     reason === sourceText("error.provider.geminiSettingsUnreadable") ||
     reason === sourceText("error.provider.geminiAccountSettingsUnreadable") ||
     reason === sourceText("error.provider.grokDefaultModelNotAllowed")
+  );
+}
+
+function keepsStartReason(reason: string | null | undefined): reason is string {
+  return (
+    reason === sourceText("error.provider.opencodeLocalServiceBlocked") ||
+    reason === sourceText("error.provider.geminiModelsVerifyAccount") ||
+    reason === sourceText("error.provider.geminiModelsAccountRefused")
   );
 }
 function codexServiceUnreachableFailure(failure: ProviderOperationFailed): ProviderOperationFailed {
@@ -929,7 +940,7 @@ export class ProviderRuntime implements ProviderPort {
         preferInstalled,
       };
       const unchanged = wake ? this.#unchangedWakeCli(provider, choice) : null;
-      if (unchanged) return unchanged;
+      if (unchanged && (cliProvider !== "codex" || (yield* isCompleteCodex(unchanged)))) return unchanged;
       this.#wakeClis.delete(provider);
       const { cli, passedOver } = yield* chooseInstalledFirst(
         (input) => driver.resolveCli({ ...input, launchProcess: this.#credentials.launchProcess }),
@@ -997,6 +1008,15 @@ export class ProviderRuntime implements ProviderPort {
   signInRequired(provider: AgentProvider): boolean {
     return (
       this.#status.providers?.some((status) => status.id === provider && status.state === "sign-in-required") ?? false
+    );
+  }
+
+  needsConnection(provider: AgentProvider): boolean {
+    const message = this.#status.providers?.find(({ id }) => id === provider)?.message ?? "";
+    return (
+      this.#off.has(provider) ||
+      this.signInRequired(provider) ||
+      matchingSourceKeys(message).some((key) => PROVIDER_MISSING_KEYS.has(key))
     );
   }
 
@@ -2045,6 +2065,7 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     if (this.#off.has(provider) || this.#clients.has(provider)) return this.status();
     forgetLoginPath();
+    forgetWindowsLookups();
     this.#resetRestarts(provider);
     this.#startFailures.delete(provider);
     yield* this.#startProvider(provider, { preserveCheckErrors: true, refreshRuntimeInBackground: true });
@@ -2136,9 +2157,11 @@ export class ProviderRuntime implements ProviderPort {
           .pipe(toProviderOperationFailed);
         return this.status();
       case "acp-authenticate": {
+        const row = this.#status.providers?.find((status) => status.id === provider);
+        const accountRefused = row?.message === sourceText("error.provider.geminiModelsAccountRefused");
         const fresh =
           provider === "antigravity" &&
-          this.#status.providers?.find((row) => row.id === provider)?.state === "available" &&
+          (row?.state === "available" || accountRefused) &&
           !this.#credentials.apiKey("antigravity");
         if (fresh && this.#hooks.isProviderBusy(provider)) {
           return yield* new ProviderOperationFailed({
@@ -2154,7 +2177,7 @@ export class ProviderRuntime implements ProviderPort {
             return startAcpAuthentication({
               executable: cli.executable,
               argv: signIn.argv,
-              env: { ...signIn.env, ...this.#signInVariables(provider) },
+              env: { ...cliPathEnvironment(cli), ...signIn.env, ...this.#signInVariables(provider) },
               methodId: signIn.methodId,
               timeoutMs: signIn.timeoutMs,
               refusal: signIn.refusal,
@@ -2649,7 +2672,7 @@ export class ProviderRuntime implements ProviderPort {
             startAcpAuthentication({
               executable: cli.executable,
               argv: codeSignIn.argv,
-              env: { ...codeSignIn.env },
+              env: { ...cliPathEnvironment(cli), ...codeSignIn.env },
               methodId: codeSignIn.methodId,
               timeoutMs: codeSignIn.timeoutMs,
               launchProcess: this.#credentials.launchProcess,
@@ -3183,6 +3206,15 @@ export class ProviderRuntime implements ProviderPort {
       return confined.client;
     }
     return this.#ownProcessFor(agent) ? null : this.clientFor(providerForAgent(agent));
+  }
+
+  sessionHistoryEnvironments(provider: AgentProvider): SessionHistoryEnvironment[] {
+    const shared: SessionHistoryEnvironment = {
+      ...process.env,
+      ...(isProviderEnvironmentProvider(provider) ? (this.#credentials.providerEnvironment?.(provider) ?? {}) : {}),
+    };
+    const accounts = this.#providerAccounts?.homeEnvironments(provider) ?? [];
+    return [shared, ...accounts.map((home) => ({ ...shared, ...home }))];
   }
 
   lastCompactionMode(agent: AgentSummary): AgentClient["contextCompaction"] | undefined {
@@ -5060,7 +5092,7 @@ export class ProviderRuntime implements ProviderPort {
 
   #startStoppedMessage(provider: AgentProvider, reason?: string | null): string {
     if (this.#startWaitsForUser.has(provider) && userMustFixStart(reason)) return reason;
-    if (reason === sourceText("error.provider.opencodeLocalServiceBlocked")) return reason;
+    if (keepsStartReason(reason)) return reason;
     return sourceText("error.provider.startPaused", { provider: providerLabel(provider) });
   }
 

@@ -7,12 +7,16 @@ export const messages = {
     "OpenBot 無法在 Codex 配置中註冊 MCP 伺服器。請檢查你的 Codex config.toml 是否有效且可寫，然後重新啟動 OpenBot。",
   "error.provider.computerUseConfig":
     "OpenBot 無法在 Codex 配置中註冊 Computer Use。請檢查你的 Codex config.toml 是否有效且可寫，然後重新啟動 OpenBot。你也可以在助手設定中關閉 Computer Use，不使用它而繼續。",
+  "error.provider.codexSettingsRefused": "Codex 不接受其設定。請修正下方的問題，然後重新發送訊息。\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex 不接受其設定。請修正下方的問題，然後重新發送訊息。\n{detail}\n你也可以在助手設定中關閉 Computer Use，不使用它而繼續。",
   "error.provider.codexUnresponsive": "Codex 停止響應，OpenBot 已結束其程序。",
   "error.provider.acpUnresponsive": "{provider} 未及時響應，OpenBot 已結束其程序。",
   "error.provider.acpSignInLost": "{provider} 的登入已失效，OpenBot 已結束其程序。請重新發送訊息。",
   "error.provider.acpRefusedUntilRestart": "{provider} 拒絕了一條訊息，OpenBot 已結束其程序。請重新發送訊息。",
   "error.provider.acpServerLost": "{provider} 的連線已斷開。請重新發送訊息。",
   "error.provider.acpServerLostEnded": "{provider} 的連線已斷開，OpenBot 已結束其程序。",
+  "error.provider.acpModelLimited": "{provider} 目前無法執行此模型。請稍後再試，或選擇其他模型。",
   "error.provider.acpSettingsTimedOut": "{provider} 未及時響應。請稍後重試。",
   "error.provider.acpPlanUsedUp": "{provider} 提示你的方案額度已用完。請選擇其他模型，或升級你的 {provider} 方案。",
   "error.provider.acpMcpNotLoaded":
@@ -193,7 +197,6 @@ export const messages = {
     "Claude 無法在 Mac 上儲存登入資訊。請重新啟動執行 OpenBot 的 Mac，然後重新連線 Claude。",
   "error.provider.cliBusyRetry": "{provider} CLI 正在處理一輪。請等它完成，然後重試。",
   "error.provider.cliSigningIn": "{provider} CLI 正在登入。請完成或取消登入，然後更新。",
-  "error.provider.cliBusyUpdate": "{provider} CLI 正在處理一輪。請等它完成，然後更新。",
   "error.provider.cliSelectFailed": "OpenBot 無法選用已安裝的託管 CLI。",
   "error.provider.noAuthenticatedAccount": "{provider} 沒有返回已認證的帳戶。",
   "error.provider.codexModelProvider":
@@ -387,6 +390,10 @@ export const messages = {
     "Cursor 沒有傳送模型清單。請選擇「連線」，重新登入 Cursor。如果此訊息仍然存在，請確認你的 Cursor 方案包含模型。",
   "error.provider.geminiNoModels":
     "Gemini 沒有傳送模型清單。請選擇「連線」，重新使用 Google 登入。如果此訊息仍然存在，請確認你的 Google 帳號可以使用 Gemini。",
+  "error.provider.geminiModelsVerifyAccount":
+    "Gemini 使用該 Google 帳號前，Google 需要驗證該帳號。使用該帳號登入 Google Antigravity 應用，並完成驗證步驟。然後選擇「連線」。",
+  "error.provider.geminiModelsAccountRefused":
+    "Google 不允許該 Google 帳號使用 Gemini。使用該帳號重新登入無法解決問題。請選擇「連線」，然後使用其他 Google 帳號登入。",
   "error.provider.clineArchivePath": "Cline 壓縮檔的路徑不符合預期。",
   "error.provider.clinePackageMismatch": "Cline 軟體包與執行環境目錄不匹配。",
   "error.provider.clineChecksum": "Cline 執行環境的校驗和不匹配。",
@@ -457,6 +464,8 @@ export const messages = {
     "已儲存的歷史記錄中，同一次工具呼叫有兩個結果，因此模型未接受此聊天。OpenBot 已帶著聊天記錄開啟新的 {provider} 會話，請重試。",
   "error.provider.codexHistoryItemMissing":
     "Codex 儲存的歷史記錄中缺少一項內容，因此無法繼續此聊天。OpenBot 已帶著聊天記錄開啟新的 Codex 會話，請重試。",
+  "error.provider.codexHistoryStepIncomplete":
+    "Codex 儲存的歷史記錄中有一個步驟不完整，因此無法繼續此聊天。你的下一條訊息將傳送到帶有聊天記錄的新 Codex 會話，請重試。",
   "error.provider.codexRequestRefused":
     "{provider} 拒絕了此聊天的請求，但沒有給出原因。在包含大量圖片的長聊天中可能出現這種情況。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。",
   "error.provider.codexSafetyBlocked":
@@ -473,6 +482,14 @@ export const messages = {
     "{provider} 因其安全規則攔截了此訊息。智慧體現在看不到此訊息，因此它不會阻止你後續的訊息。請換一種說法重新發送你的請求。",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} 因其安全規則攔截了此訊息。如果 {provider} 也攔截你後續的訊息，請開始新對話。",
+  "error.provider.claudeSafetyBlockedDroppedAdvice":
+    "{provider} 因其安全規則攔截了此訊息。智慧體現在看不到此訊息。請換一種說法重新發送你的請求。如果 {provider} 也攔截你後續的訊息，請開始新對話。",
+  "error.provider.claudeSafetyBlockedKeptAdvice":
+    "{provider} 因其安全規則攔截了此訊息。請換一種說法重新發送你的請求。如果 {provider} 也攔截你後續的訊息，請開始新對話。",
+  "error.provider.claudeSafetyBlockedThreadAdvice":
+    "{provider} 因其安全規則攔截了此訊息。請換一種說法重新發送你的請求。如果 {provider} 也攔截你後續的訊息，請使用新的側邊執行緒，或在頻道設定中開始新對話。",
+  "error.provider.claudeSafetyBlockedLinkedChatAdvice":
+    "{provider} 因其安全規則攔截了此訊息。請換一種說法重新發送你的請求。如果 {provider} 也攔截你後續的訊息，請為該智慧體選擇其他供應商。",
   "error.provider.codexAudioRefused":
     "此模型無法收聽音訊，因此未接受此聊天中的聲音。OpenBot 已使用聊天記錄開始新的 Codex 會話。要繼續，請重新發送你的請求，並讓智慧體在不使用聲音的情況下工作。要檢查聲音，請在智慧體的模型選單中選擇一個可以收聽音訊的模型。",
   "error.provider.codexAudioUnreadable":
@@ -545,6 +562,8 @@ export const messages = {
     "Gemini 使用該 Google 帳號前，Google 需要驗證該帳號。在瀏覽器的第一個 Antigravity 分頁中點選「Verify」，並完成 Google 的步驟。然後重試。",
   "error.provider.geminiSignInAccountRefused":
     "Google 不允許該 Google 帳號使用 Gemini。瀏覽器中的第一個 Antigravity 分頁會顯示原因。在該頁面上解決問題，或使用其他 Google 帳號。然後重試。",
+  "error.provider.geminiSignInCheckUnreachable":
+    "Gemini 無法連線到 Google 來檢查登入狀態。請檢查執行 OpenBot 的電腦的網路連線；如果使用 VPN 或代理，也請檢查 VPN 或代理。然後重試。",
   "error.provider.geminiSignInGoogleUnreachable":
     "Google 已接受登入，但之後 Gemini 無法連線到 Google。請檢查執行 OpenBot 的電腦的網路連線；如果使用代理，也請檢查代理。然後重試。",
   "error.provider.geminiSignInSetupFailed": "Google 已接受登入，但無法為該帳號設定 Gemini。請稍後重試。",
@@ -555,6 +574,10 @@ export const messages = {
   "error.provider.modelServiceRefused": "模型服務拒絕了該請求。請選擇其他模型，或在該服務中檢查你對此模型的存取權限。",
   "error.provider.modelServiceRefusedReason":
     "模型服務拒絕了該請求：{reason}。請選擇其他模型，或在該服務中檢查你對此模型的存取權限。",
+  "error.provider.openrouterGuardrailBlocked":
+    "OpenRouter 的提示注入防護攔截了此請求。你的金鑰可以使用。在 openrouter.ai 上，把 Prompt injection detection 設為 Flag 或 Off。此聊天或執行緒會保留被攔截的文字。如果無法更改此設定，請在新的聊天或執行緒中繼續。",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "OpenRouter 的提示注入防護攔截了此請求。你的金鑰可以使用。在 openrouter.ai 上，把 Prompt injection detection 設為 Flag 或 Off。此聊天或執行緒會保留被攔截的文字。如果無法更改此設定，請在新的聊天或執行緒中繼續。\n模式：{patterns}",
   "error.provider.messageTooLarge": "OpenBot 停止了 {provider}，因為它傳送了超過 {limit} MB 的訊息。",
   "error.provider.customAgentIdInvalid": "助手 ID 必須由小寫字母、數字或 `-` 組成，且不能是內建供應商的 ID。",
   "error.provider.customAgentEnvInvalid":

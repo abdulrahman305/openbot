@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot は Codex の設定に MCP サーバーを登録できませんでした。Codex の config.toml が有効で書き込み可能であることを確認してから、OpenBot を再起動してください。",
   "error.provider.computerUseConfig":
     "OpenBot は Codex の設定に Computer Use を登録できませんでした。Codex の config.toml が有効で書き込み可能であることを確認してから、OpenBot を再起動してください。Computer Use なしで続行するには、エージェントの設定で Computer Use をオフにできます。",
+  "error.provider.codexSettingsRefused":
+    "Codex が設定を受け付けませんでした。下の問題を修正してから、メッセージをもう一度送信してください。\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex が設定を受け付けませんでした。下の問題を修正してから、メッセージをもう一度送信してください。\n{detail}\nComputer Use なしで続行するには、エージェントの設定で Computer Use をオフにできます。",
   "error.provider.codexUnresponsive": "Codex が応答しなくなったため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpUnresponsive": "{provider} が時間内に応答しなかったため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpSignInLost":
@@ -14,6 +18,8 @@ export const messages = {
     "{provider} がメッセージを拒否したため、OpenBot がそのプロセスを終了しました。メッセージをもう一度送信してください。",
   "error.provider.acpServerLost": "{provider} の接続が切れました。メッセージをもう一度送信してください。",
   "error.provider.acpServerLostEnded": "{provider} の接続が切れたため、OpenBot がそのプロセスを終了しました。",
+  "error.provider.acpModelLimited":
+    "{provider} は現在このモデルを実行できません。しばらくしてからもう一度試すか、別のモデルを選んでください。",
   "error.provider.acpSettingsTimedOut":
     "{provider} が時間内に応答しませんでした。しばらくしてからもう一度お試しください。",
   "error.provider.acpPlanUsedUp":
@@ -234,7 +240,6 @@ export const messages = {
   "error.provider.cliBusyRetry": "{provider} CLI はターンを処理中です。終わるまで待ってから、もう一度お試しください。",
   "error.provider.cliSigningIn":
     "{provider} CLI はサインイン中です。サインインを完了するかキャンセルしてから更新してください。",
-  "error.provider.cliBusyUpdate": "{provider} CLI はターンを処理中です。終わるまで待ってから更新してください。",
   "error.provider.cliSelectFailed": "OpenBot はインストール済みの管理対象 CLI を選択できませんでした。",
   "error.provider.noAuthenticatedAccount": "{provider} は認証済みのアカウントを返しませんでした。",
   "error.provider.codexModelProvider":
@@ -450,6 +455,10 @@ export const messages = {
     "Cursor からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Cursor にサインインしてください。このメッセージが消えない場合は、Cursor のプランでモデルを使えるか確認してください。",
   "error.provider.geminiNoModels":
     "Gemini からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Google でサインインしてください。このメッセージが消えない場合は、Google アカウントで Gemini を使えるか確認してください。",
+  "error.provider.geminiModelsVerifyAccount":
+    "Gemini がこの Google アカウントを使うには、Google でアカウントの確認が必要です。このアカウントで Google Antigravity アプリにサインインし、確認の手順を完了してください。その後、「接続」を選んでください。",
+  "error.provider.geminiModelsAccountRefused":
+    "Google は、この Google アカウントでの Gemini の利用を許可していません。このアカウントでもう一度サインインしても解決しません。「接続」を選んで、別の Google アカウントでサインインしてください。",
   "error.provider.clineArchivePath": "Cline のアーカイブに予期しないパスがあります。",
   "error.provider.clinePackageMismatch": "Cline のパッケージがランタイムカタログと一致しません。",
   "error.provider.clineChecksum": "Cline ランタイムのチェックサムが一致しません。",
@@ -530,6 +539,8 @@ export const messages = {
     "保存された履歴に 1 回のツール呼び出しに対する結果が 2 つあるため、モデルはこのチャットを受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.codexHistoryItemMissing":
     "保存された履歴の項目が見つからないため、Codex はこのチャットを続行できませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。もう一度お試しください。",
+  "error.provider.codexHistoryStepIncomplete":
+    "保存された履歴の手順が完了していないため、Codex はこのチャットを続行できませんでした。次のメッセージは、チャット履歴を引き継いだ新しい Codex セッションに送られます。もう一度お試しください。",
   "error.provider.codexRequestRefused":
     "{provider} がこのチャットのリクエストを拒否しましたが、原因は示されていません。画像の多い長いチャットで起こることがあります。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.codexSafetyBlocked":
@@ -546,6 +557,14 @@ export const messages = {
     "{provider} が安全ルールによりこのメッセージをブロックしました。エージェントにはこのメッセージが見えなくなったため、次のメッセージは止まりません。別の言葉でもう一度リクエストを送ってください。",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} が安全ルールによりこのメッセージをブロックしました。次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
+  "error.provider.claudeSafetyBlockedDroppedAdvice":
+    "{provider} が安全ルールによりこのメッセージをブロックしました。エージェントにはこのメッセージがもう見えません。別の言葉でもう一度リクエストを送ってください。次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
+  "error.provider.claudeSafetyBlockedKeptAdvice":
+    "{provider} が安全ルールによりこのメッセージをブロックしました。別の言葉でもう一度リクエストを送ってください。次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
+  "error.provider.claudeSafetyBlockedThreadAdvice":
+    "{provider} が安全ルールによりこのメッセージをブロックしました。別の言葉でもう一度リクエストを送ってください。次のメッセージも {provider} にブロックされる場合は、新しいサイドスレッドを使うか、チャンネル設定で新しい会話を開始してください。",
+  "error.provider.claudeSafetyBlockedLinkedChatAdvice":
+    "{provider} が安全ルールによりこのメッセージをブロックしました。別の言葉でもう一度リクエストを送ってください。次のメッセージも {provider} にブロックされる場合は、エージェントに別のプロバイダーを選択してください。",
   "error.provider.codexAudioRefused":
     "このモデルは音声を聞けないため、このチャットの音声を受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。続けるには、リクエストをもう一度送信し、音声を使わずに作業するようエージェントに頼んでください。音声を確認するには、エージェントのモデルメニューで音声を聞けるモデルを選択してください。",
   "error.provider.codexAudioUnreadable":
@@ -622,6 +641,8 @@ export const messages = {
     "Gemini がこの Google アカウントを使うには、Google でアカウントの確認が必要です。ブラウザーの最初の Antigravity タブで「Verify」をクリックし、Google の手順を完了してください。その後、もう一度お試しください。",
   "error.provider.geminiSignInAccountRefused":
     "Google は、この Google アカウントでの Gemini の利用を許可していません。ブラウザーの最初の Antigravity タブに理由が表示されています。そのページで問題を解決するか、別の Google アカウントを使ってください。その後、もう一度お試しください。",
+  "error.provider.geminiSignInCheckUnreachable":
+    "Gemini が Google に接続できず、サインインを確認できませんでした。OpenBot を実行しているコンピューターのネットワーク接続と、VPN やプロキシを使っている場合はその設定を確認してから、もう一度お試しください。",
   "error.provider.geminiSignInGoogleUnreachable":
     "Google はサインインを受け付けましたが、その後 Gemini が Google に接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続と、プロキシを使っている場合はその設定を確認してから、もう一度お試しください。",
   "error.provider.geminiSignInSetupFailed":
@@ -636,6 +657,10 @@ export const messages = {
     "モデルサービスがリクエストを拒否しました。別のモデルを選択するか、サービスでこのモデルへのアクセス権を確認してください。",
   "error.provider.modelServiceRefusedReason":
     "モデルサービスがリクエストを拒否しました: {reason}。別のモデルを選択するか、サービスでこのモデルへのアクセス権を確認してください。",
+  "error.provider.openrouterGuardrailBlocked":
+    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットまたはスレッドにはブロックされたテキストが残ります。この設定を変更できない場合は、新しいチャットまたはスレッドで続けてください。",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "OpenRouter のプロンプトインジェクション対策がこのリクエストをブロックしました。キーは有効です。openrouter.ai で Prompt injection detection を Flag または Off にしてください。このチャットまたはスレッドにはブロックされたテキストが残ります。この設定を変更できない場合は、新しいチャットまたはスレッドで続けてください。\nパターン: {patterns}",
   "error.provider.messageTooLarge":
     "{limit} MB を超えるメッセージを送信したため、OpenBot は {provider} を停止しました。",
   "error.provider.customAgentIdInvalid":

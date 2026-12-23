@@ -6,12 +6,16 @@ export const messages = {
     "OpenBot ไม่สามารถลงทะเบียนเซิร์ฟเวอร์ MCP ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ต OpenBot",
   "error.provider.computerUseConfig":
     "OpenBot ไม่สามารถลงทะเบียนควบคุมคอมพิวเตอร์ในการกำหนดค่า Codex ได้ ตรวจสอบว่า config.toml ของ Codex ถูกต้องและเขียนได้ แล้วรีสตาร์ต OpenBot หากต้องการทำงานต่อโดยไม่ใช้ควบคุมคอมพิวเตอร์ ให้ปิดในการตั้งค่าเพื่อนร่วมทีม",
+  "error.provider.codexSettingsRefused": "Codex ไม่ยอมรับการตั้งค่าของตัวเอง แก้ไขปัญหาด้านล่าง แล้วส่งข้อความอีกครั้ง\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex ไม่ยอมรับการตั้งค่าของตัวเอง แก้ไขปัญหาด้านล่าง แล้วส่งข้อความอีกครั้ง\n{detail}\nหากต้องการทำงานต่อโดยไม่ใช้ควบคุมคอมพิวเตอร์ ให้ปิดในการตั้งค่าเพื่อนร่วมทีม",
   "error.provider.codexUnresponsive": "Codex หยุดตอบสนอง OpenBot จึงปิดโปรเซสของ Codex",
   "error.provider.acpUnresponsive": "{provider} ไม่ตอบกลับภายในเวลาที่กำหนด OpenBot จึงปิดโปรเซสของ {provider}",
   "error.provider.acpSignInLost": "{provider} สูญเสียการลงชื่อเข้าใช้ OpenBot จึงปิดโปรเซส ส่งข้อความอีกครั้ง",
   "error.provider.acpRefusedUntilRestart": "{provider} ปฏิเสธข้อความ OpenBot จึงปิดโปรเซส ส่งข้อความอีกครั้ง",
   "error.provider.acpServerLost": "{provider} ขาดการเชื่อมต่อ ส่งข้อความอีกครั้ง",
   "error.provider.acpServerLostEnded": "{provider} ขาดการเชื่อมต่อ OpenBot จึงปิดโปรเซส",
+  "error.provider.acpModelLimited": "{provider} ใช้โมเดลนี้ไม่ได้ในตอนนี้ ลองอีกครั้งในอีกสักครู่ หรือเลือกโมเดลอื่น",
   "error.provider.acpSettingsTimedOut": "{provider} ไม่ตอบกลับภายในเวลาที่กำหนด ลองอีกครั้งในอีกสักครู่",
   "error.provider.acpPlanUsedUp": "{provider} แจ้งว่าแพ็กเกจของคุณใช้หมดแล้ว เลือกโมเดลอื่น หรืออัปเกรดแพ็กเกจ {provider}",
   "error.provider.acpMcpNotLoaded":
@@ -198,7 +202,6 @@ export const messages = {
     "Claude บันทึกการลงชื่อเข้าใช้บน Mac ไม่ได้ รีสตาร์ต Mac ที่รัน OpenBot แล้วเชื่อมต่อ Claude อีกครั้ง",
   "error.provider.cliBusyRetry": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วลองอีกครั้ง",
   "error.provider.cliSigningIn": "{provider} CLI กำลังลงชื่อเข้าใช้ ลงชื่อเข้าใช้ให้เสร็จหรือยกเลิก แล้วอัปเดต",
-  "error.provider.cliBusyUpdate": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วอัปเดต",
   "error.provider.cliSelectFailed": "OpenBot ไม่สามารถเลือก CLI ที่จัดการโดย OpenBot ซึ่งติดตั้งไว้ได้",
   "error.provider.noAuthenticatedAccount": "{provider} ไม่ได้ส่งบัญชีที่ยืนยันตัวตนแล้วกลับมา",
   "error.provider.codexModelProvider":
@@ -391,6 +394,10 @@ export const messages = {
     "Cursor ไม่ได้ส่งรายการโมเดลมา เลือก “เชื่อมต่อ” เพื่อลงชื่อเข้าใช้ Cursor อีกครั้ง หากข้อความนี้ยังอยู่ ให้ตรวจสอบว่าแพ็กเกจ Cursor ของคุณมีโมเดล",
   "error.provider.geminiNoModels":
     "Gemini ไม่ได้ส่งรายการโมเดลมา เลือก “เชื่อมต่อ” เพื่อลงชื่อเข้าใช้ด้วย Google อีกครั้ง หากข้อความนี้ยังอยู่ ให้ตรวจสอบว่าบัญชี Google ของคุณใช้ Gemini ได้",
+  "error.provider.geminiModelsVerifyAccount":
+    "Google ต้องยืนยันบัญชี Google นี้ก่อนที่ Gemini จะใช้งานได้ ลงชื่อเข้าใช้แอป Google Antigravity ด้วยบัญชีนี้และทำตามขั้นตอนการยืนยันให้เสร็จ แล้วเลือก “เชื่อมต่อ”",
+  "error.provider.geminiModelsAccountRefused":
+    "Google ไม่อนุญาตให้บัญชี Google นี้ใช้ Gemini การลงชื่อเข้าใช้ด้วยบัญชีนี้อีกครั้งไม่ช่วยแก้ปัญหา เลือก “เชื่อมต่อ” แล้วลงชื่อเข้าใช้ด้วยบัญชี Google อื่น",
   "error.provider.clineArchivePath": "ไฟล์บีบอัดของ Cline มีพาธที่ไม่คาดคิด",
   "error.provider.clinePackageMismatch": "แพ็กเกจ Cline ไม่ตรงกับแค็ตตาล็อกรันไทม์",
   "error.provider.clineChecksum": "checksum ของรันไทม์ Cline ไม่ตรงกัน",
@@ -460,6 +467,8 @@ export const messages = {
     "โมเดลไม่ยอมรับแชทนี้ เพราะประวัติที่บันทึกไว้มีผลลัพธ์สองรายการสำหรับการเรียกเครื่องมือครั้งเดียว OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.codexHistoryItemMissing":
     "Codex ทำแชทนี้ต่อไม่ได้ เพราะรายการหนึ่งในประวัติที่บันทึกไว้หายไป OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.codexHistoryStepIncomplete":
+    "Codex ทำแชทนี้ต่อไม่ได้ เพราะขั้นตอนหนึ่งในประวัติที่บันทึกไว้ไม่สมบูรณ์ ข้อความถัดไปของคุณจะไปที่เซสชัน Codex ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.codexRequestRefused":
     "{provider} ปฏิเสธคำขอสำหรับแชทนี้โดยไม่บอกสาเหตุ อาจเกิดขึ้นในแชทยาวที่มีรูปภาพจำนวนมาก OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.codexSafetyBlocked":
@@ -476,6 +485,14 @@ export const messages = {
     "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย ตอนนี้เอเจนต์ไม่เห็นข้อความนี้ จึงไม่บล็อกข้อความถัดไปของคุณ ส่งคำขออีกครั้งด้วยถ้อยคำอื่น",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เริ่มแชทใหม่",
+  "error.provider.claudeSafetyBlockedDroppedAdvice":
+    "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย ตอนนี้เอเจนต์ไม่เห็นข้อความนี้แล้ว ส่งคำขออีกครั้งด้วยถ้อยคำอื่น หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เริ่มแชทใหม่",
+  "error.provider.claudeSafetyBlockedKeptAdvice":
+    "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย ส่งคำขออีกครั้งด้วยถ้อยคำอื่น หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เริ่มแชทใหม่",
+  "error.provider.claudeSafetyBlockedThreadAdvice":
+    "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย ส่งคำขออีกครั้งด้วยถ้อยคำอื่น หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้ใช้เธรดย่อยใหม่ หรือเริ่มบทสนทนาใหม่ในการตั้งค่าช่อง",
+  "error.provider.claudeSafetyBlockedLinkedChatAdvice":
+    "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย ส่งคำขออีกครั้งด้วยถ้อยคำอื่น หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เลือกผู้ให้บริการอื่นสำหรับเอเจนต์",
   "error.provider.codexAudioRefused":
     "โมเดลนี้ฟังเสียงไม่ได้ จึงไม่ยอมรับเสียงในแชทนี้ OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท หากต้องการทำต่อ ให้ส่งคำขออีกครั้งและขอให้เอเจนต์ทำงานโดยไม่ใช้เสียง หากต้องการตรวจสอบเสียง ให้เลือกโมเดลที่ฟังเสียงได้ในเมนูโมเดลของเอเจนต์",
   "error.provider.codexAudioUnreadable":
@@ -549,6 +566,8 @@ export const messages = {
     "Google ต้องยืนยันบัญชี Google นี้ก่อนที่ Gemini จะใช้งานได้ ในแท็บ Antigravity แท็บแรกในเบราว์เซอร์ ให้คลิก “Verify” และทำตามขั้นตอนของ Google ให้เสร็จ แล้วลองอีกครั้ง",
   "error.provider.geminiSignInAccountRefused":
     "Google ไม่อนุญาตให้บัญชี Google นี้ใช้ Gemini แท็บ Antigravity แท็บแรกในเบราว์เซอร์จะแสดงเหตุผล แก้ไขปัญหาในหน้านั้น หรือใช้บัญชี Google อื่น แล้วลองอีกครั้ง",
+  "error.provider.geminiSignInCheckUnreachable":
+    "Gemini เชื่อมต่อ Google เพื่อตรวจสอบการลงชื่อเข้าใช้ไม่ได้ ตรวจสอบการเชื่อมต่อเครือข่ายของคอมพิวเตอร์ที่รัน OpenBot และ VPN หรือพร็อกซีหากใช้งานอยู่ แล้วลองอีกครั้ง",
   "error.provider.geminiSignInGoogleUnreachable":
     "Google ยอมรับการลงชื่อเข้าใช้แล้ว แต่หลังจากนั้น Gemini เชื่อมต่อ Google ไม่ได้ ตรวจสอบการเชื่อมต่อเครือข่ายของคอมพิวเตอร์ที่รัน OpenBot และพร็อกซีหากใช้งานอยู่ แล้วลองอีกครั้ง",
   "error.provider.geminiSignInSetupFailed": "Google ยอมรับการลงชื่อเข้าใช้แล้ว แต่ตั้งค่า Gemini สำหรับบัญชีนี้ไม่ได้ ลองอีกครั้งในภายหลัง",
@@ -559,6 +578,10 @@ export const messages = {
   "error.provider.modelServiceRefused": "บริการโมเดลปฏิเสธคำขอ เลือกโมเดลอื่น หรือตรวจสอบสิทธิ์การเข้าถึงโมเดลนี้ที่บริการ",
   "error.provider.modelServiceRefusedReason":
     "บริการโมเดลปฏิเสธคำขอ: {reason} เลือกโมเดลอื่น หรือตรวจสอบสิทธิ์การเข้าถึงโมเดลนี้ที่บริการ",
+  "error.provider.openrouterGuardrailBlocked":
+    "ระบบป้องกันการแทรกพรอมต์ของ OpenRouter บล็อกคำขอนี้ คีย์ของคุณใช้งานได้ ใน openrouter.ai ให้ตั้ง Prompt injection detection เป็น Flag หรือ Off แชทหรือเธรดนี้ยังเก็บข้อความที่ถูกบล็อกไว้ หากเปลี่ยนการตั้งค่านี้ไม่ได้ ให้ทำต่อในแชทหรือเธรดใหม่",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "ระบบป้องกันการแทรกพรอมต์ของ OpenRouter บล็อกคำขอนี้ คีย์ของคุณใช้งานได้ ใน openrouter.ai ให้ตั้ง Prompt injection detection เป็น Flag หรือ Off แชทหรือเธรดนี้ยังเก็บข้อความที่ถูกบล็อกไว้ หากเปลี่ยนการตั้งค่านี้ไม่ได้ ให้ทำต่อในแชทหรือเธรดใหม่\nรูปแบบ: {patterns}",
   "error.provider.messageTooLarge": "OpenBot หยุด {provider} เพราะส่งข้อความที่ใหญ่กว่า {limit} MB",
   "error.provider.customAgentIdInvalid":
     "ID เอเจนต์ต้องประกอบด้วยตัวอักษรพิมพ์เล็ก ตัวเลข หรือ `-` และต้องไม่ซ้ำกับ ID ของผู้ให้บริการในตัว",

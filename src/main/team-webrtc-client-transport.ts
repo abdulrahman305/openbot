@@ -19,6 +19,7 @@ import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import { supportsQueueWelcome, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import { addReplySteps } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { addSkillSuggestionNames } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import {
@@ -584,24 +585,44 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         const checked = this.#active.get(hostId);
         if (checked) this.#checkHostHomeOnRetry(hostId, checked);
         this.#inlineCompatibility.delete(hostId);
-        if (checked?.connected) {
-          const answer = yield* this.requestResponse(
-            hostId,
-            "/v1/compatibility",
-            probeTimeoutMs === undefined ? {} : { timeoutMs: probeTimeoutMs },
-          ).pipe(Effect.result);
-          if (Result.isSuccess(answer)) return;
-          const timedOut =
-            answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
-          if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
-            this.#onDisconnected(hostId);
-            yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
-          }
-        }
+        if (checked?.connected && (yield* this.#probeLink(hostId, checked, probeTimeoutMs))) return;
         yield* this.#ensureConnected(hostId, true);
       }),
     );
   }
+
+  checkLink(hostId: string): Effect.Effect<boolean, RemoteWorkflowError> {
+    return this.#owned(
+      Effect.gen({ self: this }, function* () {
+        const checked = this.#active.get(hostId);
+        if (!checked?.connected) return false;
+        this.#inlineCompatibility.delete(hostId);
+        const answered = yield* this.#probeLink(hostId, checked);
+        return answered && checked.connected && this.#active.get(hostId) === checked;
+      }),
+    );
+  }
+
+  readonly #probeLink = Effect.fn("TeamWebRtcClient.probeLink")(function* (
+    this: TeamWebRtcClientTransport,
+    hostId: string,
+    checked: ActiveHost,
+    timeoutMs?: number,
+  ) {
+    const answer = yield* this.requestResponse(
+      hostId,
+      "/v1/compatibility",
+      timeoutMs === undefined ? {} : { timeoutMs },
+    ).pipe(Effect.result);
+    if (Result.isSuccess(answer)) return true;
+    const timedOut =
+      answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
+    if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
+      this.#onDisconnected(hostId);
+      yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
+    }
+    return false;
+  });
 
   isConnected(hostId: string): boolean {
     return this.#active.get(hostId)?.connected === true;
@@ -875,6 +896,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addSkillSuggestionNames(body, wire.body);
           addPromptQuestionDetails(body, wire.body);
           addUiBlockAdminActions(body, wire.body);
+          addReplySteps(body, wire.body);
         }
         addVoiceRecordings(body, wire.body);
         addAttachmentDimensions(body, wire.body);
@@ -1835,6 +1857,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         new TeamWebRtcConnectError("host_disconnected", sourceText("error.remote.hostDisconnected")),
       );
     this.#files.setPeerAuthenticated(hostId, false);
+    if (active.connected) active.authentication = null;
     active.connected = false;
     this.#inlineCompatibility.delete(hostId);
     active.capabilityListAcknowledged = null;
@@ -1855,9 +1878,9 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     data: string | ArrayBuffer,
   ): void => {
     const active = this.#active.get(hostId);
-    if (!active) return;
+    if (!active?.authentication?.started) return;
     const authFrame = isString(data) && channel === "rpc" ? authenticationFrame(data) : null;
-    if (!active?.connected && authFrame?.type !== "auth-ready" && authFrame?.type !== "auth-confirmed") {
+    if (!active.connected && authFrame?.type !== "auth-ready" && authFrame?.type !== "auth-confirmed") {
       if (channel === "events" && isString(data) && holdEarlyEvent(active, data)) return;
       this.#failProtocol(hostId, "The host sent data before end-to-end authentication.");
       return;
@@ -2063,6 +2086,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addSkillSuggestionNames(decoded.event, frame.payload);
           addPromptQuestionDetails(decoded.event, frame.payload);
           addUiBlockAdminActions(decoded.event, frame.payload);
+          addReplySteps(decoded.event, frame.payload);
         }
         addVoiceRecordings(decoded.event, frame.payload);
         addAttachmentDimensions(decoded.event, frame.payload);

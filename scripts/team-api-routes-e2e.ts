@@ -55,6 +55,7 @@ import {
   type CustomAgentSummary,
   type CustomProviderResult,
   type CustomProviderSummary,
+  type UnreadableCustomProvider,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MCP_SERVER_ACCESS,
   DEFAULT_VOICE_SETTINGS,
@@ -146,6 +147,7 @@ import {
   type GitHubConnectorStatus,
 } from "@openbot/contracts/ipc";
 import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
+import { decodeMcpManagementState, MCP_LINK_CHECK_CAPABILITY } from "@openbot/contracts/openbot-mcp";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import { TEAM_PROTOCOL_V1_WEBSOCKET } from "@openbot/contracts/team-protocol";
@@ -173,6 +175,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY, AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -269,6 +272,7 @@ import {
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
+import { AGENT_WAITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
 import {
   AGENT_WAITS_CAPABILITY,
   AGENT_WAITS_REQUEST_TEXT_LIMIT,
@@ -439,6 +443,11 @@ import {
   decodeCustomProviderModelSettingsSummaries,
 } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import {
+  CUSTOM_PROVIDER_UNREADABLE_CAPABILITY,
+  CUSTOM_PROVIDER_UNREADABLE_CODECS,
+  CUSTOM_PROVIDER_UNREADABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
+import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
@@ -599,7 +608,10 @@ import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contr
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
-import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
+import {
+  MODEL_SWITCH_ERROR_CAPABILITY,
+  modelSwitchErrorEvent,
+} from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
@@ -822,6 +834,7 @@ import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contr
 import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VAULT_V5_CAPABILITY, VAULT_V5_ROUTES } from "@openbot/contracts/team-protocol/vault-v5";
 import {
   VOICE_AGENT_PREPARE_CAPABILITY,
   VOICE_AGENT_PREPARE_ROUTE,
@@ -885,7 +898,7 @@ import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { UI_CONFIRM_PREVIEW_ANSWER_ID } from "@openbot/contracts/ui-blocks";
 import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
+import { createOpenBotLogger, replaceSecretValueGroup, teeLogLines } from "@openbot/logging";
 import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
@@ -909,6 +922,7 @@ import { AgentMemorySelectionError } from "../src/backend/agent-memory-store";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentThreadLimitError } from "../src/backend/agent-tasks/agent-tasks";
 import { AgentWaitError } from "../src/backend/agent-waits/agent-wait-store";
+import { browserFailure, pageLoadFailure } from "../src/backend/browser-effects";
 import { BrowserProfileStore } from "../src/backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy-store";
 import type { BrowserTabSession } from "../src/backend/browser-state";
@@ -979,7 +993,7 @@ import {
   createContextCompactionSizesPreferenceStore,
 } from "../src/main/context-compaction-sizes-preference-store";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
-import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { type CustomProviderFailure, CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardPagePublisher, type DashboardPageSites } from "../src/main/dashboard-page-publisher";
 import { withPageTheme } from "../src/main/dashboard-page-static";
 import { DashboardPagesService } from "../src/main/dashboard-pages-service";
@@ -2210,9 +2224,9 @@ const fakeAgents: TeamApiAgents = {
         insideWorkspace: false,
       };
     }),
-  deleteAgent: (agentId) =>
+  deleteAgent: (agentId, providerHistory) =>
     deleteFailure === null
-      ? Effect.sync(() => record("deleteAgent", agentId))
+      ? Effect.sync(() => record("deleteAgent", agentId, providerHistory))
       : Effect.fail(new AgentLifecycleFailed({ operation: "deleteAgent", cause: new Error(deleteFailure) })),
   getRuntimeSnapshot: () => ({
     agents: [],
@@ -2568,6 +2582,7 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
+  findWorkspacePath: unused("findWorkspacePath"),
   sendMessage: (input, sender, _timezone, _fromChrome, privileged) =>
     Effect.sync(() => {
       record("sendMessage", input, sender);
@@ -3104,13 +3119,25 @@ const releasedSession = (sessionId: string | undefined) =>
 let browserTabs: ReturnType<TeamApiBrowser["listTabs"]> = [];
 let userControlHolds: [string, Parameters<Parameters<TeamApiBrowser["releaseUserControlRefused"]>[0]>[1]][] = [];
 
+let browserLoadFailureText = sourceText("error.backend.browserSystemProxyOrSiteClosed");
+
 const browser: TeamApiBrowser = {
   listTabs: () => browserTabs,
   getControlState: unused("getControlState"),
-  open: unused("open"),
+  open: (url) =>
+    Effect.fail(
+      pageLoadFailure(
+        browserFailure(
+          new Error(
+            sourceText("error.backend.browserOpenFailed", { url, reason: "Error: ERR_CONNECTION_REFUSED (-102)" }),
+          ),
+        ),
+      ),
+    ),
   activate: unused("activate"),
   navigate: unused("navigate"),
-  reload: unused("reload"),
+  reload: () =>
+    Effect.fail(pageLoadFailure(browserFailure(new Error("Navigation failed (-102): ERR_CONNECTION_REFUSED")))),
   stop: unused("stop"),
   answerPermission: (answer) => {
     record("answerPermission", answer);
@@ -3141,7 +3168,7 @@ const browser: TeamApiBrowser = {
   capturePreview: unused("capturePreview"),
   setVisible: unused("setVisible"),
   getDisplayState: () => ({ tabs: browserTabs, activeTabId: null }),
-  loadUrl: unused("loadUrl"),
+  loadUrl: () => Effect.fail(pageLoadFailure(browserFailure(new Error(browserLoadFailureText)))),
   isPrivate: (tabId) => tabId === "tab-private",
   startView: unused("startView"),
   dispatchViewInput: unused("dispatchViewInput"),
@@ -3953,6 +3980,10 @@ let customEndpoints: CustomProviderSummary[] = [
     harness: "pi",
   },
 ];
+let unreadableEndpoints: UnreadableCustomProvider[] = [
+    { key: "unreadable-1", name: "LM Studio" },
+    { key: "unreadable-2", name: null },
+  ];
 const customEndpointResult = (): CustomProviderResult => ({ providers: customEndpoints, restart: "not-running" });
 let customAgentList: CustomAgentSummary[] = [
   {
@@ -4345,10 +4376,16 @@ try {
     store,
     agents: fakeAgents,
     openbotMcp: {
-      manage: (input) =>
+      manage: (input, includeLinkIssues) =>
         Effect.sync(() => {
           record("manageOpenBotMcp", input.action);
-          return { agents: [], actions: ["tasks"], grants: [], activity: [] };
+          return {
+            agents: [],
+            actions: ["tasks"],
+            grants: [],
+            activity: [],
+            ...(includeLinkIssues ? { linkIssues: [{ hostId: "other", reason: "ineligible" as const }] } : {}),
+          };
         }),
     },
     agentTasks: fakeAgentTasks,
@@ -4754,6 +4791,13 @@ try {
             Effect.sync(() => {
               customEndpoints = customEndpoints.filter((endpoint) => endpoint.id !== id);
               return customEndpointResult();
+            }),
+          listUnreadable: () => unreadableEndpoints,
+          removeUnreadable: (key) =>
+            Effect.sync(() => {
+              record("removeUnreadableCustomProvider", key);
+              unreadableEndpoints = unreadableEndpoints.filter((endpoint) => endpoint.key !== key);
+              return unreadableEndpoints;
             }),
         },
         pasteSignIn: false,
@@ -5774,6 +5818,22 @@ try {
         { ...summary(refused), loggedAsFault },
       );
     }
+
+    const olderDelete = await call("DELETE", TEAM_API_ROUTES.agent.one("agent-ada"), { token: adaToken });
+    check(
+      "an admin's delete from a client without agent-delete-provider-history-v1 keeps the provider history",
+      olderDelete.status === 204 && isDeepStrictEqual(callsOf("deleteAgent"), [["agent-ada", "keep"]]),
+      { ...summary(olderDelete), calls: callsOf("deleteAgent") },
+    );
+    const newerDelete = await call("DELETE", TEAM_API_ROUTES.agent.one("agent-ada"), {
+      token: adaToken,
+      capabilities: [AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY],
+    });
+    check(
+      "an admin's delete from a client with agent-delete-provider-history-v1 deletes the provider history",
+      newerDelete.status === 204 && isDeepStrictEqual(callsOf("deleteAgent").at(-1), ["agent-ada", "delete"]),
+      { ...summary(newerDelete), calls: callsOf("deleteAgent") },
+    );
   }
 
   {
@@ -7340,6 +7400,20 @@ try {
         isDeepStrictEqual(field(result.body, "actions"), ["tasks"]) &&
         isDeepStrictEqual(callsOf("manageOpenBotMcp"), [["list"], ["list"]]),
       [summary(unsupported), summary(member), summary(admin), summary(malformed), summary(result)],
+    );
+    const checked = await call("POST", OPENBOT_MCP_ROUTE, {
+      ...options,
+      token: adaToken,
+      capabilities: [OPENBOT_MCP_CAPABILITY, MCP_LINK_CHECK_CAPABILITY],
+    });
+    check(
+      "Only clients that support link checks receive saved link issues",
+      checked.status === 200 &&
+        decodeMcpManagementState(admin.body).linkIssues === undefined &&
+        isDeepStrictEqual(decodeMcpManagementState(checked.body).linkIssues, [
+          { hostId: "other", reason: "ineligible" },
+        ]),
+      [summary(admin), summary(checked)],
     );
   }
 
@@ -12861,6 +12935,90 @@ try {
         callsOf("startTeach").length === teachesBefore &&
         isDeepStrictEqual(ids(reopened), ["tab-ada", "tab-oc"]),
       [summary(memberTabs), summary(adminTabs), summary(teach), summary(open), summary(reopened)],
+    );
+  }
+
+  {
+    browserTabs = [
+      {
+        id: "tab-page",
+        title: "tab-page",
+        url: "about:blank",
+        loading: false,
+        ownerThreadId: null,
+        ownerAgentId: "agent-oc",
+      },
+    ];
+    const opened = await call("POST", TEAM_API_ROUTES.browser.open, {
+      token: adaToken,
+      json: { url: "http://localhost:4173/?token=private", ownerThreadId: null, ownerAgentId: "agent-oc" },
+    });
+    const loaded = await call("POST", TEAM_API_ROUTES.browser.load, {
+      token: adaToken,
+      json: { tabId: "tab-page", url: "http://localhost:4173/" },
+    });
+    const reloaded = await call("POST", TEAM_API_ROUTES.browser.reload, {
+      token: adaToken,
+      json: { tabId: "tab-page" },
+    });
+    const closed = await call("POST", TEAM_API_ROUTES.browser.close, {
+      token: adaToken,
+      json: { tabId: "tab-page" },
+    });
+    browserTabs = [];
+    check(
+      "a page that the host browser cannot open is a refusal with plain text and no address; a fixed proxy text stays; other browser faults stay 500",
+      errorIs(opened, 409, sourceText("error.team.browserPageNotOpened")) &&
+        !opened.text.includes("localhost") &&
+        !opened.text.includes("ERR_") &&
+        errorIs(loaded, 409, sourceText("error.backend.browserSystemProxyOrSiteClosed")) &&
+        errorIs(reloaded, 409, sourceText("error.team.browserPageNotOpened")) &&
+        !reloaded.text.includes("ERR_") &&
+        errorIs(closed, 500, sourceText("error.team.requestFailed")),
+      [summary(opened), summary(loaded), summary(reloaded), summary(closed)],
+    );
+
+    const fixedLoadFailureText = browserLoadFailureText;
+    browserTabs = [
+      {
+        id: "tab-proxy",
+        title: "tab-proxy",
+        url: "about:blank",
+        loading: false,
+        ownerThreadId: null,
+        ownerAgentId: "agent-oc",
+      },
+    ];
+    const proxyReplies: { reply: Reply; expected: string }[] = [];
+    for (const [text, expected] of [
+      [
+        sourceText("error.backend.browserProxyUnreachable", { name: "proxy.private.example" }),
+        sourceText("error.team.browserProfileProxyFailed"),
+      ],
+      [
+        sourceText("error.backend.browserProxySignInRefused", { name: "proxy.private.example" }),
+        sourceText("error.team.browserProfileProxyFailed"),
+      ],
+      [
+        sourceText("error.backend.browserProxyMemberComputerOffline", { name: "proxy.private.example" }),
+        sourceText("error.backend.browserProxyComputerOffline"),
+      ],
+    ] as const) {
+      browserLoadFailureText = text;
+      const reply = await call("POST", TEAM_API_ROUTES.browser.load, {
+        token: adaToken,
+        json: { tabId: "tab-proxy", url: "https://shop.example/" },
+      });
+      proxyReplies.push({ reply, expected });
+    }
+    browserLoadFailureText = fixedLoadFailureText;
+    browserTabs = [];
+    check(
+      "a page that does not open because of the profile's proxy or computer gives that cause, without the name of the proxy or the computer",
+      proxyReplies.every(
+        ({ reply, expected }) => errorIs(reply, 409, expected) && !reply.text.includes("proxy.private.example"),
+      ),
+      proxyReplies.map(({ reply }) => summary(reply)),
     );
   }
 
@@ -18437,6 +18595,178 @@ try {
       summary(settingsDeleted),
     );
 
+    const unreadableAdmin = {
+      token: adaToken,
+      capabilities: [CUSTOM_PROVIDER_UNREADABLE_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const unreadableDecoded = (route: string, reply: Reply) =>
+      CUSTOM_PROVIDER_UNREADABLE_CODECS.get(route)?.response(200, reply.body);
+    check(
+      "the host advertises custom-provider-unreadable-v1 to a protocol 10 peer only",
+      list(field(settingsCompatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_UNREADABLE_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_UNREADABLE_CAPABILITY),
+      [summary(settingsCompatibility), summary(compatibility)],
+    );
+    const unreadableListed = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, {
+      ...unreadableAdmin,
+      json: {},
+    });
+    const readableOnly = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList, {
+      ...settings,
+      json: {},
+    });
+    check(
+      "an admin lists the endpoints that the host cannot read, and the other list routes do not name them",
+      isDeepStrictEqual(unreadableDecoded(CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, unreadableListed), [
+        { key: "unreadable-1", name: "LM Studio" },
+        { key: "unreadable-2", name: null },
+      ]) && isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList, readableOnly), [labSettings]),
+      [summary(unreadableListed), summary(readableOnly)],
+    );
+    const unreadableOldPeer = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, {
+      ...settings,
+      json: { key: "unreadable-1" },
+    });
+    const unreadableMember = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, {
+      ...unreadableAdmin,
+      token: bobToken,
+      json: { key: "unreadable-1" },
+    });
+    check(
+      "the unreadable endpoint route without the capability gets 400, and a member gets 403",
+      errorIs(unreadableOldPeer, 400, sourceText("error.team.providersUnsupported")) &&
+        errorIs(unreadableMember, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("removeUnreadableCustomProvider").length === 0,
+      [summary(unreadableOldPeer), summary(unreadableMember)],
+    );
+    const unreadableRemoved = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, {
+      ...unreadableAdmin,
+      json: { key: "unreadable-1" },
+    });
+    check(
+      "an admin removes one endpoint that the host cannot read",
+      isDeepStrictEqual(callsOf("removeUnreadableCustomProvider"), [["unreadable-1"]]) &&
+        isDeepStrictEqual(unreadableDecoded(CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, unreadableRemoved), [
+          { key: "unreadable-2", name: null },
+        ]),
+      summary(unreadableRemoved),
+    );
+
+    {
+      const damagedPath = join(root, "damaged-custom-providers.json");
+      const good = (id: string) => ({
+        id,
+        name: id.toUpperCase(),
+        baseUrl: `http://${id}.local:8080/v1`,
+        models: [{ id: "qwen", name: "Qwen" }],
+        secret: null,
+      });
+      const damaged = [
+        { ...good("bad"), secret: { apiKey: FAKE_SECRET }, later: { kept: [1, null, "x"] } },
+        { ...good("bad"), name: 7, models: "none" },
+        "not an endpoint",
+      ];
+      const damagedStore = () =>
+        new CustomProviderStore({ path: damagedPath, cipher: { ...fakeCipher, canPersist: () => true } });
+      const savedProviders = () => list(field(JSON.parse(readFileSync(damagedPath, "utf8")), "providers"));
+      const keepsDamaged = (rows: readonly unknown[]) =>
+        rows.every((row) => savedProviders().some((saved) => JSON.stringify(saved) === JSON.stringify(row)));
+      const messageOf = (run: Effect.Effect<unknown, CustomProviderFailure>) =>
+        Effect.runPromise(
+          run.pipe(
+            Effect.as(""),
+            Effect.catch(({ cause }) => Effect.succeed(cause instanceof Error ? cause.message : String(cause))),
+          ),
+        );
+      const input = (id: string) => ({
+        id,
+        name: id,
+        baseUrl: `http://${id}.local:8080/v1`,
+        apiKey: null,
+        models: [{ id: "qwen", name: "Qwen" }],
+        headers: [],
+      });
+      writeFileSync(
+        damagedPath,
+        JSON.stringify({ version: 1, providers: [good("one"), damaged[0], good("two"), damaged[1], damaged[2]] }),
+      );
+      const loadLines: string[] = [];
+      const stopTee = teeLogLines(["custom-provider-store"], (line) => loadLines.push(line));
+      const damagedEndpoints = damagedStore();
+      await Effect.runPromise(damagedEndpoints.load());
+      stopTee();
+      const ids = () => damagedEndpoints.configs().map((endpoint) => endpoint.id);
+      const listed = damagedEndpoints.listUnreadable();
+      check(
+        "entries that the host cannot read do not stop the other endpoints, and are named on their own",
+        isDeepStrictEqual(ids(), ["one", "two"]) &&
+          isDeepStrictEqual(
+            damagedEndpoints.list().map((endpoint) => endpoint.id),
+            ["one", "two"],
+          ) &&
+          isDeepStrictEqual(
+            listed.map((endpoint) => endpoint.name),
+            ["BAD", "bad", null],
+          ) &&
+          new Set(listed.map((endpoint) => endpoint.key)).size === 3,
+        [ids(), listed],
+      );
+      check(
+        "the log names the position and the field of each entry that the host cannot read, and no value",
+        loadLines.filter((line) => line.includes("cannot be read")).length === 3 &&
+          loadLines.some((line) => line.includes("secret")) &&
+          loadLines.every((line) => !line.includes(FAKE_SECRET) && !line.includes("one.local")),
+        loadLines,
+      );
+      const taken = await messageOf(damagedEndpoints.save(input("bad")));
+      await Effect.runPromise(damagedEndpoints.save(input("three")));
+      const { apiKey: _apiKey, headers: _headers, ...edited } = input("one");
+      await Effect.runPromise(damagedEndpoints.update({ ...edited, name: "One" }));
+      await Effect.runPromise(damagedEndpoints.remove("two"));
+      check(
+        "a save, an edit and a removal keep each unreadable entry as it was, and its ID stays taken",
+        taken === sourceText("error.provider.endpointDuplicate") &&
+          isDeepStrictEqual(ids(), ["one", "three"]) &&
+          savedProviders().length === 5 &&
+          keepsDamaged(damaged),
+        [taken, ids(), savedProviders().length],
+      );
+      const [, second] = listed;
+      await Effect.runPromise(damagedEndpoints.removeUnreadable(second?.key ?? ""));
+      const again = await messageOf(damagedEndpoints.removeUnreadable(second?.key ?? ""));
+      const reopened = damagedStore();
+      await Effect.runPromise(reopened.load());
+      check(
+        "a removal deletes only the selected unreadable entry, also when two have the same ID",
+        again === sourceText("error.provider.endpointNotSaved") &&
+          savedProviders().length === 4 &&
+          keepsDamaged([damaged[0], damaged[2]]) &&
+          isDeepStrictEqual(
+            reopened.listUnreadable().map((endpoint) => endpoint.name),
+            ["BAD", null],
+          ) &&
+          isDeepStrictEqual(
+            reopened.list().map((endpoint) => endpoint.id),
+            ["one", "three"],
+          ),
+        [again, savedProviders().length, reopened.listUnreadable()],
+      );
+      const newerFile = JSON.stringify({ version: 2, providers: [good("one")] });
+      writeFileSync(damagedPath, newerFile);
+      const newer = damagedStore();
+      await Effect.runPromise(newer.load());
+      const refused = await messageOf(newer.save(input("four")));
+      check(
+        "a file of a newer version stays read-only and unchanged",
+        newer.list().length === 0 &&
+          newer.listUnreadable().length === 0 &&
+          refused === sourceText("error.provider.endpointsReadOnly") &&
+          readFileSync(damagedPath, "utf8") === newerFile,
+        [refused],
+      );
+    }
+
     const store = new CustomProviderStore({
       path: join(root, "custom-providers.json"),
       cipher: { ...fakeCipher, canPersist: () => true },
@@ -18526,6 +18856,66 @@ try {
           },
         ]),
       [harnesses, store.list()],
+    );
+
+    const movedPath = join(root, "moved-custom-providers.json");
+    const sealedElsewhere = Buffer.from("sealed on another computer").toString("base64");
+    const movedEndpoint = {
+      id: "nvidia",
+      name: "NVIDIA",
+      baseUrl: "https://integrate.api.nvidia.com/v1",
+      models: [{ id: "nemotron", name: "Nemotron" }],
+    };
+    const moveIn = async () => {
+      writeFileSync(
+        movedPath,
+        `${JSON.stringify({ version: 1, providers: [{ ...movedEndpoint, secret: sealedElsewhere }] })}\n`,
+      );
+      const movedStore = new CustomProviderStore({
+        path: movedPath,
+        cipher: { ...fakeCipher, canPersist: () => true },
+      });
+      await Effect.runPromise(movedStore.load());
+      const movedChanges = createCustomProviderChanges({
+        service: {
+          saveCustomProvider: (_id, _harness, persist) => persist(),
+          updateCustomProvider: (_id, _harness, _removed, persist) => persist(),
+          removeCustomProvider: (_id, persist) => persist(),
+          reloadCustomProviderConfig: () => Effect.succeed("not-running"),
+          startHarnessForMovedAgents: () => Effect.void,
+        },
+        customProviders: movedStore,
+        providerRuntimes: { startCustomProviderHarness: () => Effect.void },
+      });
+      return { movedStore, movedChanges };
+    };
+    const savedSecret = () => JSON.parse(readFileSync(movedPath, "utf8")).providers[0]?.secret;
+    const firstMove = await moveIn();
+    const unreadableSummary = firstMove.movedStore.list()[0];
+    await Effect.runPromise(firstMove.movedChanges.peerUpdate({ ...movedEndpoint, name: "NVIDIA NIM", headers: [] }));
+    const keptSealed = savedSecret();
+    await Effect.runPromise(firstMove.movedChanges.peerUpdate({ ...movedEndpoint, apiKey: "nvapi-new", headers: [] }));
+    const keyOnly = firstMove.movedStore.configs()[0];
+    const keyOnlySummary = firstMove.movedStore.list()[0];
+    const keyOnlySecret = savedSecret();
+    const movedAgain = await moveIn();
+    await Effect.runPromise(
+      movedAgain.movedChanges.peerUpdate({ ...movedEndpoint, headers: [{ name: "X-Tenant", value: "acme" }] }),
+    );
+    const headersOnly = movedAgain.movedStore.configs()[0];
+    check(
+      "an endpoint whose saved key this computer cannot read keeps it on other edits, and takes a new key or new headers",
+      unreadableSummary?.hasApiKey === false &&
+        isDeepStrictEqual(unreadableSummary?.headerNames, []) &&
+        keptSealed === sealedElsewhere &&
+        keyOnly?.apiKey === "nvapi-new" &&
+        isDeepStrictEqual(keyOnly?.headers, []) &&
+        keyOnlySummary?.hasApiKey === true &&
+        typeof keyOnlySecret === "string" &&
+        keyOnlySecret !== sealedElsewhere &&
+        headersOnly?.apiKey === null &&
+        isDeepStrictEqual(headersOnly?.headers, [{ name: "X-Tenant", value: "acme" }]),
+      [unreadableSummary, keptSealed, keyOnly, keyOnlySummary, headersOnly],
     );
     await Effect.runPromise(
       changes.peerModelSettingsUpdate(
@@ -20163,6 +20553,89 @@ try {
   }
 
   {
+    const v4Call = (token: string, path: string, json: unknown = {}) =>
+      call("POST", path, { token, json, capabilities: [VAULT_V4_CAPABILITY] });
+    const v5Call = (token: string, path: string, json: unknown = {}) =>
+      call("POST", path, { token, json, capabilities: [VAULT_V5_CAPABILITY] });
+    const card = {
+      kind: "card",
+      id: null,
+      label: "Limited",
+      nameOnCard: "Ada Lovelace",
+      expMonth: 12,
+      expYear: new Date().getFullYear() + 3,
+      billingContactId: null,
+      number: "4242424242424242",
+      securityCode: "123",
+    };
+    const limit = { paymentCents: 5_000, dayCents: 10_000 };
+    const unsupported = await v4Call(adaToken, VAULT_V5_ROUTES.list);
+    const memberSave = await v5Call(bobToken, VAULT_V5_ROUTES.save, { ...card, limit });
+    const overDay = await v5Call(adaToken, VAULT_V5_ROUTES.save, {
+      ...card,
+      limit: { paymentCents: 10_001, dayCents: 10_000 },
+    });
+    const zero = await v5Call(adaToken, VAULT_V5_ROUTES.save, { ...card, limit: { paymentCents: 0, dayCents: 0 } });
+    check(
+      "the vault-v5 routes need vault-v5 and an owner or admin, and an invalid card limit is refused",
+      errorIs(unsupported, 400, sourceText("error.team.vaultUnsupported")) &&
+        errorIs(memberSave, 403, sourceText("error.team.adminRequired")) &&
+        overDay.status === 400 &&
+        zero.status === 400 &&
+        vault.state().items.length === 0,
+      [summary(unsupported), summary(memberSave), summary(overDay), summary(zero)],
+    );
+    const saved = await v5Call(adaToken, VAULT_V5_ROUTES.save, { ...card, limit });
+    const cardId = field(saved.body, "items", 0, "id");
+    check(
+      "an admin saves a card with a limit; the list carries the limit, no spend and no number",
+      saved.status === 200 &&
+        isDeepStrictEqual(field(saved.body, "items", 0, "limit"), limit) &&
+        (field(saved.body, "items", 0, "spentTodayCents") ?? 0) === 0 &&
+        isDeepStrictEqual(field(saved.body, "cardPayments"), []) &&
+        typeof cardId === "string" &&
+        !saved.text.includes(card.number),
+      summary(saved),
+    );
+    assert.ok(typeof cardId === "string", "the vault-v5 save did not answer an item id.");
+    const edit = { ...card, id: cardId, number: null, securityCode: null };
+    const v4List = await v4Call(adaToken, VAULT_V4_ROUTES.list);
+    const v4Save = await v4Call(adaToken, VAULT_V4_ROUTES.save, { ...edit, label: "Changed from vault-v4" });
+    const v5List = await v5Call(adaToken, VAULT_V5_ROUTES.list);
+    check(
+      "vault-v4 on the same host lists the card without the limit, and its save keeps the limit",
+      v4List.status === 200 &&
+        field(v4List.body, "items", 0, "id") === cardId &&
+        field(v4List.body, "items", 0, "limit") === undefined &&
+        field(v4List.body, "cardPayments") === undefined &&
+        v4Save.status === 200 &&
+        field(v5List.body, "items", 0, "label") === "Changed from vault-v4" &&
+        isDeepStrictEqual(field(v5List.body, "items", 0, "limit"), limit),
+      [summary(v4List), summary(v4Save), summary(v5List)],
+    );
+    const kept = await v5Call(adaToken, VAULT_V5_ROUTES.save, edit);
+    const changed = await v5Call(adaToken, VAULT_V5_ROUTES.save, {
+      ...edit,
+      limit: { paymentCents: 2_550, dayCents: 2_550 },
+    });
+    const off = await v5Call(adaToken, VAULT_V5_ROUTES.save, { ...edit, limit: null });
+    check(
+      "a vault-v5 save without a limit keeps it, a new limit replaces it, and null turns it off",
+      isDeepStrictEqual(field(kept.body, "items", 0, "limit"), limit) &&
+        isDeepStrictEqual(field(changed.body, "items", 0, "limit"), { paymentCents: 2_550, dayCents: 2_550 }) &&
+        off.status === 200 &&
+        field(off.body, "items", 0, "limit") === undefined,
+      [summary(kept), summary(changed), summary(off)],
+    );
+    const deleted = await v5Call(adaToken, VAULT_V5_ROUTES.delete, { id: cardId });
+    check(
+      "an admin deletes the card through vault-v5",
+      isDeepStrictEqual(field(deleted.body, "items"), []) && vault.state().items.length === 0,
+      summary(deleted),
+    );
+  }
+
+  {
     const nearCall = (token: string, path: string, json: unknown = {}) =>
       call("POST", path, { token, json, capabilities: [NEAR_WALLET_CAPABILITY] });
     const unsupported = await call("POST", NEAR_WALLET_ROUTES.status, { token: adaToken, json: {} });
@@ -20816,6 +21289,33 @@ try {
             (index === 0 || progress.sent > (downloadProgress[index - 1]?.sent ?? 0)),
         ),
       { downloadProgress, downloadedSize },
+    );
+    let droppedPart = false;
+    const restarted: number[] = [];
+    const redownload = await Effect.runPromise(
+      downloadTransferInParts(
+        {
+          ...remote,
+          readInstanceTransferPart: (serverId, part, progress) =>
+            Effect.suspend(() => {
+              if (part.index !== 0) return remote.readInstanceTransferPart(serverId, part);
+              progress?.onProgress(0, progress.size);
+              if (droppedPart) return remote.readInstanceTransferPart(serverId, part);
+              droppedPart = true;
+              return Effect.fail(new RemoteWorkflowError({ cause: new Error("The connection closed.") }));
+            }),
+        },
+        "host",
+        exportInput,
+        destination,
+        "chunks",
+        (sent) => restarted.push(sent),
+      ).pipe(Effect.result),
+    );
+    check(
+      "the desktop download reports its progress from the start of a part again when the part is sent again",
+      redownload._tag === "Success" && restarted.lastIndexOf(0) === 2 && restarted.at(-1) === downloadedSize,
+      { redownload: redownload._tag, restarted, downloadedSize },
     );
   }
 
@@ -24000,6 +24500,58 @@ try {
   };
 
   {
+    const waitsChanged = (agentId: string, note: string): AgentEvent => ({
+      type: "waits-changed",
+      snapshot: {
+        agentId,
+        waits: [
+          {
+            id: "wait-event",
+            agentId,
+            note,
+            requestMessageId: "message-wait-event",
+            requestText: "Tell me when the build finishes.",
+            routineId: null,
+            createdAt: new Date(0).toISOString(),
+            wokenAt: null,
+            wakeDeliveryId: null,
+          },
+        ],
+      },
+    });
+    const emit = (event: AgentEvent) => {
+      for (const listener of agentEventListeners) listener(event);
+    };
+    const isWaitsInvalidated = (event: DynamicRecord) => event.type === "waits-invalidated";
+    const isWaitsChanged = (event: DynamicRecord) => event.type === "waits-changed";
+    const withEvents = await openEventSocket([AGENT_WAITS_CAPABILITY, AGENT_WAITS_EVENTS_CAPABILITY]);
+    const withoutEvents = await openEventSocket([AGENT_WAITS_CAPABILITY]);
+    emit(waitsChanged("agent-ada", "first close"));
+    const invalidated = await withEvents.arrived(isWaitsInvalidated, 5_000);
+    emit(waitsChanged("agent-pi", "hidden agent"));
+    accessLevels = { revision: 97, everyone: { "agent-ada": "view" }, roles: [] };
+    emit(waitsChanged("agent-ada", "view only"));
+    accessLevels = { revision: 98, everyone: {}, roles: [] };
+    emit({ type: "conversation-invalidated", agentId: "agent-ada", revision: 93_000 });
+    const barrier = (event: DynamicRecord) => event.type === "conversation-invalidated" && event.revision === 93_000;
+    const withBarrier = await withEvents.arrived(barrier, 5_000);
+    const withoutBarrier = await withoutEvents.arrived(barrier, 5_000);
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    const received = withEvents.events.filter(isWaitsInvalidated);
+    check(
+      "a wait change reaches a client with agent-waits-events-v1 as the agent ID only, and no client without it, no hidden agent and no member who can only view",
+      invalidated &&
+        withBarrier &&
+        withoutBarrier &&
+        isDeepStrictEqual(received, [{ type: "waits-invalidated", agentId: "agent-ada" }]) &&
+        !withEvents.events.some(isWaitsChanged) &&
+        !withoutEvents.events.some((event) => isWaitsInvalidated(event) || isWaitsChanged(event)),
+      { with: withEvents.events.map((event) => event.type), without: withoutEvents.events.map((event) => event.type) },
+    );
+  }
+
+  {
     const capabilities = [MESSAGE_PINS_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const pinCalls = () => callsOf("listPinnedMessages").length + callsOf("setMessagePinned").length;
@@ -24211,16 +24763,21 @@ try {
       model: "Claude Opus 4.6 (Thinking)",
       reason: "Gemini cannot use this model now. Choose another model, then try again.",
     };
+    const timedSwitchError = { ...switchError, returnsInMinutes: 10 };
     const isSwitchError = (event: DynamicRecord) => event.type === "model-switch-error";
+    const isTimedSwitchError = (event: DynamicRecord) => isSwitchError(event) && event.returnsInMinutes !== undefined;
     const emitSwitchError = () => {
-      for (const listener of agentEventListeners) listener(switchError);
+      for (const listener of agentEventListeners) {
+        listener(switchError);
+        listener(timedSwitchError);
+      }
     };
     const withCapability = await openEventSocket([MODEL_SWITCH_ERROR_CAPABILITY]);
     const withoutCapability = await openEventSocket(null);
     let switchArrived = false;
     for (let attempt = 0; attempt < 20 && !switchArrived; attempt += 1) {
       emitSwitchError();
-      switchArrived = await withCapability.arrived(isSwitchError, 250);
+      switchArrived = await withCapability.arrived(isTimedSwitchError, 250);
     }
     emitSwitchError();
     for (const listener of agentEventListeners)
@@ -24234,13 +24791,22 @@ try {
     check(
       "a backup model switch with a provider error reaches a client with model-switch-error-v1 with the model and the error, and no client without it",
       switchArrived &&
-        withCapability.events.filter(isSwitchError).every((event) => isDeepStrictEqual(event, switchError)) &&
+        withCapability.events
+          .filter(isSwitchError)
+          .every((event) => isDeepStrictEqual(event, isTimedSwitchError(event) ? timedSwitchError : switchError)) &&
+        withCapability.events.some((event) => isDeepStrictEqual(event, switchError)) &&
         barrier &&
         !withoutCapability.events.some(isSwitchError),
       {
         with: withCapability.events.filter(isSwitchError),
         without: withoutCapability.events.map((event) => event.type),
       },
+    );
+    check(
+      "a client reads a backup model switch with a return time, and the switch of a host that sends no return time",
+      isDeepStrictEqual(modelSwitchErrorEvent(timedSwitchError), timedSwitchError) &&
+        isDeepStrictEqual(modelSwitchErrorEvent(switchError), switchError),
+      { timed: modelSwitchErrorEvent(timedSwitchError), untimed: modelSwitchErrorEvent(switchError) },
     );
   }
 
@@ -25673,6 +26239,24 @@ try {
         list(field(large.body, "routines")).length === 0 &&
         decodeRoutineCalendarResponse(large.body) === null,
       [summary(large)],
+    );
+  }
+
+  {
+    const sendMessage = fakeAgents.sendMessage;
+    const cause = Object.assign(new Error("database is locked"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
+    Object.assign(fakeAgents, {
+      sendMessage: () => Effect.fail(new AgentLifecycleFailed({ operation: "sendMessage", cause })),
+    });
+    const busy = await call("POST", TEAM_API_ROUTES.agent.messages("agent-ada"), {
+      token: bobToken,
+      json: { text: "Send while the database is busy." },
+    });
+    Object.assign(fakeAgents, { sendMessage });
+    check(
+      "a send that fails because the database is busy gets 500 with the plain text",
+      errorIs(busy, 500, sourceText("error.kind.databaseBusy")),
+      summary(busy),
     );
   }
 
@@ -28296,7 +28880,7 @@ try {
       );
       const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
       const parsed = JSON.parse(text);
-      return { success: response.success, result: isDynamicRecord(parsed) ? parsed : {} };
+      return { success: response.success, result: isDynamicRecord(parsed) ? parsed : {}, json: parseJson(text) };
     };
 
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
@@ -28453,6 +29037,140 @@ try {
         summary(cidRead),
         restored,
         summary(restoredRead),
+      ],
+    );
+
+    const longRow = '<p class="row">Выручка "выросла" 📈 in this region.</p>\n';
+    const longHtml = longRow.repeat(2_000);
+    const savedValue = "harbor-lantern-58213";
+    const readParts = async () => {
+      const parts: Json[] = [];
+      let offset: Json | undefined = 0;
+      while (typeof offset === "number" && parts.length < 50) {
+        const { json } = await tool("agent-oc", { action: "read", pageId: "page-1", offset });
+        parts.push(json);
+        offset = field(json, "nextOffset");
+      }
+      return parts;
+    };
+    const joinedParts = (parts: readonly Json[]) => parts.map((part) => String(field(part, "part"))).join("");
+    const shortRead = await tool("agent-ada", { action: "read", pageId: "page-1" });
+    await tool("agent-ada", { action: "write", pageId: "page-1", html: longHtml });
+    const longRead = await tool("agent-ada", { action: "read", pageId: "page-1" });
+    const longParts = await readParts();
+    const pictureAt = longHtml.indexOf("📈");
+    const insidePicture = await tool("agent-ada", { action: "read", pageId: "page-1", offset: pictureAt + 1 });
+    const pastEnd = await tool("agent-ada", { action: "read", pageId: "page-1", offset: longHtml.length });
+    const partWrite = await tool("agent-ada", { action: "write", pageId: "page-1", html: "<p>Part</p>", offset: 9 });
+    const rowInMiddle = '<p class="row">Only one $& row.</p>';
+    const middleAt = longRow.length * 1_000;
+    const htmlWithMarker = `${longHtml.slice(0, middleAt)}${rowInMiddle}${longHtml.slice(middleAt)}`;
+    await tool("agent-ada", { action: "write", pageId: "page-1", html: htmlWithMarker });
+    const replaceIn = (replace: string, text: Partial<Parameters<typeof runDashboardPageTool>[2]>, agent = "agent-ada") =>
+      tool(agent, { action: "write", pageId: "page-1", replace, ...text });
+    const storedHtml = () => dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.html;
+    const refusedReplacements = [
+      await replaceIn("Only one row.", { html: "Gone" }),
+      await replaceIn(longRow, { html: "Gone" }),
+      await replaceIn("", { html: "Gone" }),
+      await replaceIn(rowInMiddle, { markdown: "Gone" }),
+      await replaceIn(rowInMiddle, {}),
+      await replaceIn(rowInMiddle, { html: "Gone", offset: 5 }),
+      await replaceIn(rowInMiddle, { html: "Gone" }, "agent-oc"),
+      await tool("agent-ada", { action: "write", title: "New", replace: rowInMiddle, html: "Gone" }),
+    ];
+    const afterRefusedReplacements = storedHtml();
+    const oneReplaced = await replaceIn("Only one $& row", { html: "Changed $& $1 row" });
+    const afterReplacement = storedHtml();
+    const [sameTimeFirst, sameTimeSecond] = await Promise.all([
+      replaceIn("Changed $& $1 row", { html: "First row" }),
+      replaceIn("Changed $& $1 row", { html: "Second row" }),
+    ]);
+    const afterSameTime = storedHtml();
+    const hiddenPage = `<p>Room harbor-lantern-58213 is open.</p><p>Status: Open</p>`;
+    await tool("agent-ada", { action: "write", pageId: "page-1", html: hiddenPage });
+    replaceSecretValueGroup("dashboard-page-e2e", [{ values: [savedValue] }]);
+    const besideHidden = await replaceIn("Status: Open", { html: "Status: Done" });
+    const insideHidden = await replaceIn("lantern", { html: "lamp" });
+    const wrongGuess = await replaceIn("lamp post", { html: "lamp" });
+    const copiedMask = await replaceIn("Room [redacted", { html: "Room 5" });
+    const guessAdded = await replaceIn("Status: Done", { html: "Status: Done harb" });
+    const guessReplaced = await replaceIn("harb", { html: "now" });
+    const joinedHidden = await replaceIn("Status: Done", { html: savedValue });
+    replaceSecretValueGroup("dashboard-page-e2e", []);
+    const afterHidden = storedHtml();
+    check(
+      "an agent replaces one exact text of a long page and the rest stays, a text that is missing, repeated, empty, of the other kind or of another agent is refused, a late replacement does not remove a newer change, and a replacement keeps a hidden secret in the saved page and does not confirm a guess of it",
+      refusedReplacements.every((reply) => !reply.success) &&
+        afterRefusedReplacements === htmlWithMarker &&
+        oneReplaced.success &&
+        afterReplacement === htmlWithMarker.replace("Only one $& row", () => "Changed $& $1 row") &&
+        sameTimeFirst.success &&
+        sameTimeSecond.result.error === sourceText("error.backend.dashboardPageChanged") &&
+        afterSameTime?.includes("First row") === true &&
+        besideHidden.success &&
+        !insideHidden.success &&
+        insideHidden.result.error === wrongGuess.result.error &&
+        String(copiedMask.result.error).includes("hides as a secret") &&
+        guessAdded.success &&
+        guessReplaced.success &&
+        !joinedHidden.success &&
+        afterHidden === hiddenPage.replace("Status: Open", "Status: Done now"),
+      [
+        refusedReplacements.map((reply) => reply.result.error),
+        oneReplaced,
+        sameTimeFirst,
+        sameTimeSecond,
+        besideHidden,
+        insideHidden,
+        copiedMask,
+        guessAdded,
+        guessReplaced,
+        joinedHidden,
+        afterHidden,
+      ],
+    );
+    await tool("agent-ada", { action: "write", pageId: "page-1", html: longHtml });
+    const cutAt = Number(field(longParts[0], "nextOffset")) - 8;
+    const htmlWithValue = `${longHtml.slice(0, cutAt)} ${savedValue} ${longHtml.slice(cutAt)}`;
+    const wroteValue = await tool("agent-ada", { action: "write", pageId: "page-1", html: htmlWithValue });
+    replaceSecretValueGroup("dashboard-page-e2e", [{ values: [savedValue] }]);
+    const maskedRead = await tool("agent-ada", { action: "read", pageId: "page-1" });
+    const maskedParts = await readParts();
+    replaceSecretValueGroup("dashboard-page-e2e", []);
+    await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    check(
+      "an agent reads a long page in parts of at most 32,000 bytes that join to the full page, a plain read still gives the full page and names offset, a write with an offset is refused, and a saved secret stays masked at the edge of a part",
+      field(shortRead.json, "page", "markdown") === markdown &&
+        !String(shortRead.result.next).includes("offset") &&
+        field(longRead.json, "page", "html") === longHtml &&
+        String(longRead.result.next).includes("offset 0") &&
+        longParts.length > 1 &&
+        longParts.every(
+          (part) =>
+            Buffer.byteLength(JSON.stringify(part)) <= 32_000 &&
+            !/\p{Surrogate}/u.test(String(field(part, "part"))) &&
+            field(part, "totalLength") === longHtml.length &&
+            field(part, "page", "html") === undefined &&
+            field(part, "page", "updatedAt") === field(longRead.json, "page", "updatedAt"),
+        ) &&
+        field(longParts.at(-1), "lastPart") === true &&
+        joinedParts(longParts) === longHtml &&
+        insidePicture.result.offset === pictureAt &&
+        !pastEnd.success &&
+        !partWrite.success &&
+        wroteValue.success &&
+        joinedParts(maskedParts) === field(maskedRead.json, "page", "html") &&
+        joinedParts(maskedParts).includes("[redacted") &&
+        !joinedParts(maskedParts).includes("harbor") &&
+        !joinedParts(maskedParts).includes("58213"),
+      [
+        longParts.map((part) => [field(part, "offset"), field(part, "nextOffset"), field(part, "lastPart")]),
+        insidePicture.result.offset,
+        pastEnd,
+        partWrite,
+        wroteValue,
+        maskedParts.length,
       ],
     );
 

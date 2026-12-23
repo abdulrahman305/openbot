@@ -85,6 +85,7 @@ export class RemoteAcpConnection implements AcpTransport {
   #connection: ClientSideConnection | null = null;
   #ended: Deferred.Deferred<ProcessEnd> | null = null;
   #stopping = false;
+  #startedAt = 0;
   #lastOutputAt = 0;
 
   constructor(private readonly options: RemoteAcpConnectionOptions) {}
@@ -97,6 +98,14 @@ export class RemoteAcpConnection implements AcpTransport {
       !this.#connection.signal.aborted &&
       !this.#stopping
     );
+  }
+
+  get pid(): number | null {
+    return null;
+  }
+
+  get startedAt(): number {
+    return this.#startedAt;
   }
 
   get ended(): Deferred.Deferred<ProcessEnd> | null {
@@ -123,7 +132,8 @@ export class RemoteAcpConnection implements AcpTransport {
   start(): void {
     if (this.running) return;
     this.#stopping = false;
-    this.#lastOutputAt = Date.now();
+    this.#startedAt = Date.now();
+    this.#lastOutputAt = this.#startedAt;
 
     const { stream, socket } = createAcpWebSocketTransport(this.options.url, this.options.apiKey);
     const ended = Deferred.makeUnsafe<ProcessEnd>();

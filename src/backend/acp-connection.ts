@@ -32,6 +32,8 @@ export type AcpFailureContext = "beforePrompt" | "serverLost" | "request";
 
 export interface AcpTransport {
   readonly running: boolean;
+  readonly pid: number | null;
+  readonly startedAt: number;
   readonly ended: Deferred.Deferred<ProcessEnd> | null;
   readonly lastOutputAt: number;
   readonly lastStdoutAt: number;
@@ -70,6 +72,7 @@ export class AcpConnection implements AcpTransport {
   #connection: ClientSideConnection | null = null;
   #ended: Deferred.Deferred<ProcessEnd> | null = null;
   #stopping = false;
+  #startedAt = 0;
   #lastOutputAt = 0;
   #lastStdoutAt = 0;
   readonly #stoppedProcesses = new WeakSet<StreamedProcess>();
@@ -77,6 +80,12 @@ export class AcpConnection implements AcpTransport {
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null && !this.#stopping;
+  }
+  get pid(): number | null {
+    return this.#process?.pid ?? null;
+  }
+  get startedAt(): number {
+    return this.#startedAt;
   }
   get ended(): Deferred.Deferred<ProcessEnd> | null {
     return this.#ended;
@@ -101,6 +110,7 @@ export class AcpConnection implements AcpTransport {
     const target = this.options.confine ? this.options.confine(direct) : direct;
     const privateTemp = this.options.privateTemp;
     const launchProcess = this.options.launchProcess;
+    const spawnedAt = Date.now();
     const child = spawnWithProviderTemp(
       privateTemp && { ...privateTemp, provider: this.options.label() },
       (tempEnv): StreamedProcess => {
@@ -131,6 +141,7 @@ export class AcpConnection implements AcpTransport {
       },
     );
     this.#process = child;
+    this.#startedAt = spawnedAt;
     this.#lastOutputAt = Date.now();
     const wrote = () => {
       this.#lastOutputAt = Date.now();
@@ -193,15 +204,15 @@ export class AcpConnection implements AcpTransport {
     });
     let lastDiagnostic: string | null = null;
     let crashDiagnostic: string | null = null;
+    let blockDiagnostic: string | null = null;
     let causeDiagnostic: string | null = null;
     const diagnostics = createDiagnosticStream({
       redact: (text) => this.options.redact(text),
       emit: (message) => {
         lastDiagnostic = message;
         if (crashDiagnostic === null && CRASH_LINE.test(message)) crashDiagnostic = message;
-        const blockedBeforeAnswer = !answered && reportsWindowsFileBlock(message);
-        if (causeDiagnostic === null && (blockedBeforeAnswer || this.options.causeLine?.(message)))
-          causeDiagnostic = message;
+        if (blockDiagnostic === null && !answered && reportsWindowsFileBlock(message)) blockDiagnostic = message;
+        if (causeDiagnostic === null && this.options.causeLine?.(message)) causeDiagnostic = message;
         this.options.diagnostic(message, { duringStop: this.#stoppedProcesses.has(child), stderr: true });
       },
     });
@@ -215,7 +226,7 @@ export class AcpConnection implements AcpTransport {
         ended,
         Effect.succeed({
           ending: signal ? `signal ${signal}` : `exit code ${code ?? "unknown"}`,
-          detail: crashDiagnostic ?? causeDiagnostic ?? lastDiagnostic,
+          detail: crashDiagnostic ?? blockDiagnostic ?? causeDiagnostic ?? lastDiagnostic,
         }),
       );
     });
