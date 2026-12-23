@@ -9,6 +9,7 @@ import {
   assertStorageUsageScope,
   CHANNEL_CHATS_CAPABILITY,
   canAdministerServer,
+  type DashboardPageView,
   decodeAgentAdminSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
@@ -28,12 +29,14 @@ import {
   decodeChannelRoutines,
   decodeChannelSummaries,
   decodeCreditsAskMuted,
+  decodeDashboardPageList,
   decodeDashboardRefreshResult,
   decodeDashboardSnapshot,
   decodeFoundWorkspacePath,
   decodeInstalledSkills,
   decodeLibraryFoldersSnapshot,
   decodeMachineMetrics,
+  decodeOptionalDashboardPageView,
   decodeStorageDisk,
   decodeStorageUsage,
   type HiddenAgent,
@@ -176,6 +179,10 @@ import {
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
+import {
+  DASHBOARD_PAGES_CAPABILITY,
+  DASHBOARD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import {
   DASHBOARD_CAPABILITY,
   DASHBOARD_REFRESH_CAPABILITY,
@@ -704,6 +711,9 @@ type HostRequestActions = Pick<
   | "loadDashboard"
   | "changeDashboard"
   | "refreshDashboardCard"
+  | "loadDashboardPages"
+  | "loadDashboardPage"
+  | "changeDashboardPages"
   | "loadCustomWidgets"
   | "changeCustomWidget"
   | "loadCustomWidgetPicture"
@@ -925,6 +935,11 @@ const savedDownloads = new Map<
   { promise: Promise<RemoteFileUpload>; wanted: ((() => boolean) | undefined)[] }
 >();
 
+function decodeDashboardPageResponse(value: unknown): DashboardPageView | null {
+  if (!isDynamicRecord(value)) throw new Error("The host returned an invalid Dashboard page.");
+  return decodeOptionalDashboardPageView(value.page);
+}
+
 function decodeHostFile(value: unknown, savedFile?: string): RemoteFileUpload {
   if (!isDynamicRecord(value) || !isString(value.name) || !isString(value.mimeType) || !isString(value.base64))
     throw new Error("The host returned an invalid file.");
@@ -1033,6 +1048,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
     canRefreshDashboardCard: (serverId) => has(serverId, DASHBOARD_REFRESH_CAPABILITY),
+    canUseDashboardPages: (serverId) => has(serverId, DASHBOARD_PAGES_CAPABILITY),
     canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
     canLoadRoutineCalendar: (serverId) =>
       has(serverId, ROUTINE_CALENDAR_PAGES_CAPABILITY) || has(serverId, ROUTINE_CALENDAR_CAPABILITY),
@@ -2172,6 +2188,24 @@ export function createHostRequestActions({
     refreshDashboardCard: async (cardId, serverId) => {
       requireCapability(capabilities, serverId, DASHBOARD_REFRESH_CAPABILITY, "mobile.server.dashboard.unsupported");
       return request("POST", DASHBOARD_ROUTES.refresh, decodeDashboardRefreshResult, { cardId }, serverId);
+    },
+    loadDashboardPages: async (serverId) => {
+      requireCapability(capabilities, serverId, DASHBOARD_PAGES_CAPABILITY, "mobile.server.dashboard.unsupported");
+      return request("POST", DASHBOARD_PAGES_ROUTES.list, decodeDashboardPageList, {}, serverId);
+    },
+    loadDashboardPage: async (pageId, serverId) => {
+      requireCapability(capabilities, serverId, DASHBOARD_PAGES_CAPABILITY, "mobile.server.dashboard.unsupported");
+      return request("POST", DASHBOARD_PAGES_ROUTES.read, decodeDashboardPageResponse, { pageId }, serverId);
+    },
+    changeDashboardPages: async (action, serverId) => {
+      requireCapability(capabilities, serverId, DASHBOARD_PAGES_CAPABILITY, "mobile.server.dashboard.unsupported");
+      return request(
+        "POST",
+        DASHBOARD_PAGES_ROUTES.actions,
+        decodeDashboardPageList,
+        decodeTeamProtocolV2Json(action),
+        serverId,
+      );
     },
     loadCustomWidgets: async (serverId) => {
       requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
