@@ -326,6 +326,7 @@ export const messages = {
   "error.provider.acpRefusedNoReason": "{provider} หยุดโดยไม่มีคำตอบ ส่งข้อความอีกครั้ง",
   "error.provider.channelNoAnswer":
     "{provider} จบรอบโดยไม่มีคำตอบ ในช่อง ให้คลิก “ทำต่อ” เพื่อรันงานอีกครั้ง หรือ “มอบหมายใหม่” เพื่อส่งให้สมาชิกคนอื่น",
+  "error.provider.channelStepsWithoutAnswer": "{provider} ทำไปบางขั้นตอนแต่ไม่ได้ตอบ การคลิก “ดำเนินการต่อ” อาจทำขั้นตอนเหล่านี้ซ้ำ",
   "error.provider.acpProcessStopped": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง",
   "error.provider.acpProcessStoppedWithOutput": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง เขียนว่า: {detail}",
   "error.provider.lowMemoryStopped":
@@ -443,6 +444,8 @@ export const messages = {
   "error.provider.copilotAnswerIncomplete": "โมเดลหยุดก่อนตอบเสร็จ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่นให้เอเจนต์นี้",
   "error.provider.usageLimitReached": "บัญชีถึงขีดจำกัดการใช้งานแล้ว",
   "error.provider.claudeContextFull": "แชทนี้ยาวเกินไปสำหรับ Claude OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.claudeCompactionStopped":
+    "Claude ย่อแชทนี้ซ้ำแล้วซ้ำอีก แต่แชทยังเต็มเกินไป ข้อความถัดไปของคุณจะเริ่มเซสชัน Claude ใหม่ที่นี่ เอเจนต์อาจลืมรายละเอียด จึงควรบอกสิ่งที่สำคัญอีกครั้ง หากเกิดขึ้นอีกและโมเดลรองรับ ให้เลือกขนาดที่ใหญ่ขึ้นใน “ย่อแชทเมื่อถึง” ที่ การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",
   "error.provider.codexContextFull":
     "แชทนี้ยาวเกินไปสำหรับ {provider} OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชทล่าสุดแล้ว ส่งข้อความของคุณอีกครั้ง หากข้อความนี้ปรากฏอีก ให้เปิดการตั้งค่าของเอเจนต์และเริ่มแชทใหม่",
   "error.provider.codexContextRestarted":

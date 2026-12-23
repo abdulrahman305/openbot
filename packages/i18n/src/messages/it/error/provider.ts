@@ -378,6 +378,8 @@ export const messages = {
   "error.provider.acpRefusedNoReason": "{provider} si è fermato senza risposta. Invia di nuovo il messaggio.",
   "error.provider.channelNoAnswer":
     "{provider} ha terminato il turno senza risposta. Nel canale, fai clic su Continua per eseguire di nuovo l'attività, o su Riassegna per darla a un altro membro.",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} ha eseguito alcuni passaggi, ma non ha risposto. Con Continua questi passaggi possono ripetersi.",
   "error.provider.acpProcessStopped": "{provider} si è fermato prima di rispondere. Invia di nuovo il messaggio.",
   "error.provider.acpProcessStoppedWithOutput":
     "{provider} si è fermato prima di rispondere. Invia di nuovo il messaggio. Ha scritto: {detail}",
@@ -513,6 +515,8 @@ export const messages = {
   "error.provider.usageLimitReached": "L'account ha raggiunto il suo limite di utilizzo.",
   "error.provider.claudeContextFull":
     "Questa chat è diventata troppo lunga per Claude. OpenBot ha avviato una nuova sessione di Claude Code con la cronologia della chat. Riprova.",
+  "error.provider.claudeCompactionStopped":
+    "Claude ha compattato questa chat più volte, ma è rimasta troppo piena. Il prossimo messaggio avvia una nuova sessione di Claude. L'agente può dimenticare dettagli: ripeti le cose importanti. Se succede ancora e il modello lo consente, aumenta “Compatta le chat a” in Impostazioni server → Provider.",
   "error.provider.codexContextFull":
     "Questa chat è diventata troppo lunga per {provider}. OpenBot ha avviato una nuova sessione {provider} con la cronologia recente della chat. Invia di nuovo il messaggio. Se questo avviso ricompare, apri le impostazioni dell'agente e avvia una nuova chat.",
   "error.provider.codexContextRestarted":

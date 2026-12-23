@@ -321,6 +321,8 @@ export const messages = {
   "error.provider.acpRefusedNoReason": "{provider} 已停止，沒有給出回答。請重新發送訊息。",
   "error.provider.channelNoAnswer":
     "{provider} 結束本輪對話時沒有給出回答。請在頻道中點選「繼續」再次執行任務，或點選「重新分配」將它交給其他成員。",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} 執行了一些步驟，但沒有給出回答。點選「繼續」可能會重複這些步驟。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。請重新發送訊息。",
   "error.provider.acpProcessStoppedWithOutput": "{provider} 在回答前停止了。請重新發送訊息。它輸出了：{detail}",
   "error.provider.lowMemoryStopped":
@@ -440,6 +442,8 @@ export const messages = {
   "error.provider.usageLimitReached": "該帳戶已達到使用上限。",
   "error.provider.claudeContextFull":
     "此聊天對 Claude 來說已經太長。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.claudeCompactionStopped":
+    "Claude 反覆壓縮此聊天，但聊天仍然太滿。你的下一條訊息會在此開啟新的 Claude 會話。智慧體可能會忘記部分細節，請重複重要的內容。如果再次發生且模型支援，請在「伺服器設定 > 供應商」中為「壓縮聊天的大小」選擇更大的值。",
   "error.provider.codexContextFull":
     "此聊天對 {provider} 來說已經太長。OpenBot 已使用最近的聊天記錄啟動新的 {provider} 會話。請重新發送你的訊息。如果此提示再次出現，請開啟智慧體設定並開始新聊天。",
   "error.provider.codexContextRestarted":

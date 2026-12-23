@@ -376,6 +376,8 @@ export const messages = {
   "error.provider.acpRefusedNoReason": "{provider} は回答せずに停止しました。メッセージをもう一度送信してください。",
   "error.provider.channelNoAnswer":
     "{provider} が回答なしでターンを終了しました。チャンネルで「続行」をクリックするとタスクをもう一度実行し、「再割り当て」をクリックすると別のメンバーに渡します。",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} はいくつかのステップを実行しましたが、回答しませんでした。「続行」をクリックすると、これらのステップが繰り返されることがあります。",
   "error.provider.acpProcessStopped": "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。",
   "error.provider.acpProcessStoppedWithOutput":
     "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。出力: {detail}",
@@ -515,6 +517,8 @@ export const messages = {
   "error.provider.usageLimitReached": "アカウントが使用量の上限に達しました。",
   "error.provider.claudeContextFull":
     "このチャットは Claude には長くなりすぎました。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。",
+  "error.provider.claudeCompactionStopped":
+    "Claude がこのチャットを何度も圧縮しましたが、いっぱいのままでした。次のメッセージで、ここに新しい Claude セッションが始まります。エージェントは詳細を忘れることがあるため、重要なことはもう一度伝えてください。再び発生し、モデルが対応している場合は、サーバー設定 → プロバイダーの「チャットを圧縮するサイズ」で、より大きいサイズを選んでください。",
   "error.provider.codexContextFull":
     "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、エージェントの設定を開いて新しいチャットを開始してください。",
   "error.provider.codexContextRestarted":
