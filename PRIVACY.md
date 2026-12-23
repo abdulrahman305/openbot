@@ -3211,11 +3211,13 @@ cached GenieX models on this computer; OpenBot does not download models.
 
 When you add or edit an endpoint, Load models sends the key and headers you typed to that address.
 For a saved endpoint, OpenBot sends the stored key and headers only to the same origin as the saved
-address. For each saved endpoint that OpenCode runs, with an address that ends in `/v1` and a model
-with no saved efforts, OpenBot asks that origin if it is an Ollama server: `GET <origin>/api/version`
-when OpenBot starts and when you save an endpoint. At a start, it asks again at most 3 times in the
-first 90 seconds while the server does not answer. When the server is Ollama, OpenBot sends
-`POST <origin>/api/show` with the model ID for each such model, to learn if the model can reason.
+address. For each saved endpoint that OpenCode runs and that has a model with no saved efforts,
+OpenBot asks which reasoning efforts these models accept, when OpenBot starts and when you save an
+endpoint. At a start, it asks again at most 3 times in the first 90 seconds while the server does not
+answer. When the address ends in `/v1`, OpenBot first sends `GET <origin>/api/version` to learn if the
+server is an Ollama server. When it is, OpenBot sends `POST <origin>/api/show` with the model ID for
+each such model, to learn if the model can reason. For each other server, it sends
+`GET <address>/models`.
 These requests contain the stored key and headers and no conversation or file data. OpenBot does not
 follow a redirect and does not save the answers. For the built-in local GenieX provider, the saved
 key and headers stay on this computer and are not sent to the gateway or workers. The Ollama probe
