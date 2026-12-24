@@ -12,6 +12,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -80,15 +81,32 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       PR_NUMBER: ${{ needs.source.outputs.pr_number }}
     steps:
+      - name: Check preview deployment configuration
+        id: preview-config
+        shell: bash
+        env:
+          CLOUDFLARE_PREVIEW_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -n "$CLOUDFLARE_PREVIEW_DEPLOY_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare preview deployment is not configured (missing CLOUDFLARE_PREVIEW_DEPLOY_TOKEN secret or CLOUDFLARE_ACCOUNT_ID variable); skipping preview upload."
+          fi
+
       - name: Check out main
+        if: steps.preview-config.outputs.configured == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Bun
+        if: steps.preview-config.outputs.configured == 'true'
         uses: ./.github/actions/setup-bun
 
       - name: Build the main Worker config
+        if: steps.preview-config.outputs.configured == 'true'
         shell: bash
         env:
           CLOUDFLARE_ENV: preview
@@ -97,6 +115,7 @@ jobs:
           mv apps/auth-api/dist "$RUNNER_TEMP/main-dist"
 
       - name: Download the pull request build
+        if: steps.preview-config.outputs.configured == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: cloudflare-preview
@@ -105,12 +124,14 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Require the main Worker config
+        if: steps.preview-config.outputs.configured == 'true'
         run: bun scripts/check-preview-worker-config.ts "$RUNNER_TEMP/main-dist/server/wrangler.json" apps/auth-api/dist/server/wrangler.json
 
       # Wrangler from main's lockfile. Its output goes to a file: it lists every module of the
       # Worker, and is longer than Linux lets one environment variable or argument be.
       - name: Upload preview version
         id: preview-url
+        if: steps.preview-config.outputs.configured == 'true'
         shell: bash
         working-directory: apps/auth-api
         env:
@@ -128,6 +149,7 @@ jobs:
           echo "url=$preview_url" >> "$GITHUB_OUTPUT"
 
       - name: Add preview comment
+        if: steps.preview-config.outputs.configured == 'true'
         shell: bash
         env:
           PREVIEW_URL: ${{ steps.preview-url.outputs.url }}
