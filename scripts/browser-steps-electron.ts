@@ -42,6 +42,11 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
+  if (url.pathname === "/late-rows.js") {
+    response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    setTimeout(() => response.end(`document.querySelector("main").innerHTML = '<p id="rows">Order 1</p>';`), 5_000);
+    return;
+  }
   if (url.pathname === "/slow-instances") {
     setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
     return;
@@ -681,6 +686,121 @@ async function main(): Promise<void> {
     assert(names(modal.page).includes("Inside"), "The modal button is missing.");
     recordCases("snapshot-reads-modal");
 
+    phase("evaluate-while-loading");
+    const stillLoading = await readPage("navigate", {
+      tabId: settleTab.id,
+      url: `${origin}/pending-script`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(z.object({ loading: z.literal(true) }).safeParse(stillLoading.raw).success, true);
+    const loadingEvaluateStarted = Date.now();
+    const loadingEvaluate = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: "(window.evaluations = (window.evaluations ?? 0) + 1, document.title)",
+      timeoutMs: 3_000,
+    });
+    const loadingEvaluateMs = Date.now() - loadingEvaluateStarted;
+    measurements.loadingEvaluateMs = loadingEvaluateMs;
+    assert.equal(loadingEvaluate.success, true, `The evaluate on a loading page failed: ${text(loadingEvaluate)}`);
+    assert.equal(JSON.parse(text(loadingEvaluate)), "Console");
+    assert(
+      loadingEvaluate.contentItems.some((item) => item.type === "inputText" && item.text.includes("still loading")),
+      "The evaluate on a loading page did not say that the page still loads.",
+    );
+    assert(loadingEvaluateMs < 8_000, `The evaluate waited for the page: ${loadingEvaluateMs} ms.`);
+    const keptStarted = Date.now();
+    const kept = JSON.parse(
+      text(await call("evaluate", { tabId: settleTab.id, expression: "[window.evaluations, document.readyState]" })),
+    );
+    const keptEvaluateMs = Date.now() - keptStarted;
+    measurements.keptEvaluateMs = keptEvaluateMs;
+    assert.deepEqual(kept, [1, "interactive"], "The evaluate stopped the page load or ran twice.");
+    assert(keptEvaluateMs < 2_500, `A later evaluate waited for the same load again: ${keptEvaluateMs} ms.`);
+    const loadingScript = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `return await evaluate("document.title")`,
+    });
+    assert.equal(
+      loadingScript.outcome.status,
+      "completed",
+      `The script evaluate failed: ${loadingScript.outcome.error}`,
+    );
+    assert.equal(loadingScript.outcome.value, "Console");
+    assert(
+      loadingScript.result.contentItems.some(
+        (item) => item.type === "inputText" && item.text.includes("still loading"),
+      ),
+      "The script on a loading page did not say that the page still loads.",
+    );
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/pending-script`, timeoutMs: 1_000 });
+    const moving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(setTimeout(() => (location.href = "/slow-instances"), 1500), document.title)',
+      timeoutMs: 6_000,
+    });
+    assert.equal(moving.success, true, `An evaluate that starts a slow navigation failed: ${text(moving)}`);
+    const moved = JSON.parse(text(await call("evaluate", { tabId: settleTab.id, expression: "location.pathname" })));
+    assert.equal(moved, "/slow-instances", "The wait for a loading page stopped the navigation that the page started.");
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const followed = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `await evaluate(() => { location.href = "/late-rows"; return true; });
+        return await evaluate(() => document.querySelector("#rows").textContent);`,
+    });
+    assert.equal(followed.outcome.value, "Order 1", `A script step read an unfinished page: ${followed.outcome.error}`);
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const leaving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(location.href = "/never-commit", document.title)',
+      timeoutMs: 4_000,
+    });
+    assert.equal(leaving.success, false, `A navigation that did not arrive looked like a success: ${text(leaving)}`);
+    assert.match(text(leaving), /the page that it opened did not arrive in time/u);
+    const afterLeaving = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(afterLeaving.page.url, `${origin}/form`, "The stuck navigation left the page.");
+    assert.equal(
+      z.object({ loading: z.literal(false) }).safeParse(afterLeaving.raw).success,
+      true,
+      "The evaluate kept a navigation that never commits.",
+    );
+    const lastMoment = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: `(() => {
+        const end = performance.now() + 800;
+        while (performance.now() < end);
+        setTimeout(() => (location.href = "/never-commit"), 50);
+        return document.title;
+      })()`,
+      timeoutMs: 900,
+    });
+    assert.equal(lastMoment.success, false, "A navigation in the last moment of an evaluate looked like a success.");
+    const strayed = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `await evaluate('(location.href = "/never-commit", true)', { timeoutMs: 2000 });
+        return await evaluate("document.title");`,
+    });
+    assert.equal(
+      strayed.outcome.status,
+      "failed",
+      "A script read the previous page after a navigation did not arrive.",
+    );
+    assert.equal(strayed.outcome.steps, 1);
+    assert.match(String(strayed.outcome.error), /the page that it opened did not arrive in time/u);
+    recordCases(
+      "evaluate-returns-value-while-page-loads",
+      "evaluate-keeps-page-loading",
+      "evaluate-waits-once-per-loading-document",
+      "evaluate-keeps-navigation-started-while-loading",
+      "evaluate-waits-for-the-page-that-it-opens",
+      "evaluate-reports-a-navigation-that-does-not-arrive",
+      "evaluate-reports-a-navigation-in-its-last-moment",
+      "script-stops-when-a-navigation-does-not-arrive",
+      "script-evaluate-while-page-loads",
+    );
+
     phase("site-memories");
     const siteSchema = z.object({
       siteMemories: z.array(z.object({ id: z.string(), site: z.string(), text: z.string() })).optional(),
@@ -803,6 +923,46 @@ async function main(): Promise<void> {
     assert.equal(neverCommits.success, false, "A navigation that never committed did not fail.");
     assert.equal(slow.contents.isLoading(), false, "A navigation that never committed kept loading.");
     recordCases("navigate-stops-uncommitted-page");
+
+    phase("user-back-to-slow-page");
+    await runCauseEffect(host.loadUrl(slow.tab.id, `${origin}/form`));
+    const backStartedAt = Date.now();
+    await runCauseEffect(host.navigate(slow.tab.id, "back"));
+    measurements.userBackMs = Date.now() - backStartedAt;
+    assert.equal(slow.contents.getURL(), `${origin}/slow-console`);
+    assert.equal(slow.contents.isLoading(), true, "Back stopped the page that it showed.");
+    const backList = await slow.contents.mainFrame.executeJavaScript(`new Promise((resolve) => {
+      const list = document.querySelector("#list");
+      const read = () => list.textContent !== "Loading instances" && resolve(list.textContent);
+      new MutationObserver(read).observe(list, { childList: true, characterData: true, subtree: true });
+      read();
+    })`);
+    assert.equal(backList, "Instances: vm-1, vm-2", "The page that Back showed did not finish its requests.");
+    recordCases("user-back-keeps-slow-page-loading");
+
+    phase("user-back-inside-loading-page");
+    const inPage = await open("/form");
+    const loadingPage = await call("navigate", {
+      tabId: inPage.tab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(loadingPage.success, true, text(loadingPage));
+    await inPage.contents.mainFrame.executeJavaScript(
+      `for (const view of [1, 2, 3]) history.pushState({}, "", "/slow-console?view=" + view)`,
+      true,
+    );
+    const inPageStartedAt = Date.now();
+    await runCauseEffect(host.navigate(inPage.tab.id, "back"));
+    await runCauseEffect(host.navigate(inPage.tab.id, "back"));
+    const afterInPageBack = await call("snapshot", { tabId: inPage.tab.id, image: "never" });
+    measurements.inPageBacksMs = Date.now() - inPageStartedAt;
+    assert.equal(afterInPageBack.success, true, text(afterInPageBack));
+    assert.equal(inPage.contents.getURL(), `${origin}/slow-console?view=1`);
+    assert.equal(inPage.contents.isLoading(), true, "Back inside a page stopped its load.");
+    assert(measurements.inPageBacksMs < 5_000, "Back inside a loading page blocked the tab until its load limit.");
+    recordCases("user-back-inside-loading-page-keeps-tab-free");
+    await close(inPage.tab.id);
     await close(slow.tab.id);
 
     phase("tab-sleep");
@@ -959,6 +1119,10 @@ const PAGES: Record<string, string> = {
         document.querySelector("main").innerHTML = "<button type='button'>Loaded</button>";
       }, 1200);
     </script>`,
+  "/late-rows": `<!doctype html><meta charset="utf-8"><title>Orders</title>
+    <main>Starting</main><script defer src="/late-rows.js"></script>`,
+  "/pending-script": `<!doctype html><meta charset="utf-8"><title>Console</title>
+    <main>New message</main><script defer src="/stalled-image"></script>`,
   "/slow-console": `<!doctype html><meta charset="utf-8"><title>Console</title>
     <header>Console header</header><main id="list">Loading instances</main>
     <img src="/stalled-image" alt="">

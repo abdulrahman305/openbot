@@ -47,7 +47,8 @@ export interface AcpTransport {
     ended: Deferred.Deferred<ProcessEnd> | null,
     context?: AcpFailureContext,
   ): Effect.Effect<unknown, ProviderClientOperationError>;
-  explainClose(error: unknown): Error;
+  explainClose(error: unknown, providerLost: boolean): Error;
+  awaitExitAfterClose(error: unknown): Effect.Effect<void>;
 }
 export interface AcpConnectionOptions {
   provider: string;
@@ -77,6 +78,7 @@ export class AcpConnection implements AcpTransport {
   #lastStdoutAt = 0;
   readonly #stoppedProcesses = new WeakSet<StreamedProcess>();
   readonly #unexpectedExits = new WeakSet<Deferred.Deferred<ProcessEnd>>();
+  #exited: Deferred.Deferred<void> | null = null;
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null && !this.#stopping;
@@ -219,6 +221,8 @@ export class AcpConnection implements AcpTransport {
     child.stderr.on("data", (chunk: Buffer) => diagnostics.push(chunk.toString("utf8")));
     const ended = Deferred.makeUnsafe<ProcessEnd>();
     this.#ended = ended;
+    const exited = Deferred.makeUnsafe<void>();
+    this.#exited = exited;
     child.once("close", (code, signal) => {
       logger.info("An ACP agent process ended.", { ...logFields(), code, signal, durationMs: elapsedMs() });
       diagnostics.flush();
@@ -241,6 +245,7 @@ export class AcpConnection implements AcpTransport {
       if (this.#process === child && !this.#stopping) this.#unexpectedExits.add(ended);
       const suffix = signal ? `signal ${signal}` : `code ${code ?? "unknown"}`;
       this.#fail(new Error(`ACP process exited with ${suffix}.`), child);
+      Deferred.doneUnsafe(exited, Effect.void);
     });
   }
 
@@ -302,9 +307,19 @@ export class AcpConnection implements AcpTransport {
     );
   });
 
-  explainClose(error: unknown): Error {
-    return explainAcpClose(this.options.label, this.#stopping, this.#ended, error);
+  explainClose(error: unknown, providerLost: boolean): Error {
+    return explainAcpClose(this.options.label, this.#stopping, this.#ended, error, providerLost);
   }
+
+  readonly awaitExitAfterClose = Effect.fn("AcpConnection.awaitExitAfterClose")(function* (
+    this: AcpConnection,
+    error: unknown,
+  ): Effect.fn.Return<void> {
+    if (!this.#exited || !isClosedConnection(error)) return;
+    yield* Deferred.await(this.#exited).pipe(
+      Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.void }),
+    );
+  });
 
   #connectionLost(reason: unknown, child: StreamedProcess): void {
     if (this.#process !== child || child.exitCode !== null || this.#stopping || isClosedConnection(reason)) return;
@@ -319,7 +334,7 @@ export class AcpConnection implements AcpTransport {
   }
 }
 
-function isClosedConnection(error: unknown): boolean {
+export function isClosedConnection(error: unknown): boolean {
   const message = error instanceof Error ? error.message : "";
   return message === "ACP connection closed" || message === "ACP client is not running.";
 }
@@ -358,9 +373,10 @@ export function explainAcpClose(
   stopping: boolean,
   ended: Deferred.Deferred<ProcessEnd> | null,
   error: unknown,
+  providerLost = false,
 ): Error {
-  if (!ended || stopping || !isClosedConnection(error))
-    return error instanceof Error ? error : new Error(String(error));
+  if (!ended || !isClosedConnection(error)) return error instanceof Error ? error : new Error(String(error));
+  if (stopping && !providerLost) return error instanceof Error ? error : new Error(String(error));
   return new AgentProcessExitError(sourceText("error.provider.acpProcessStopped", { provider: label() }), null, {
     cause: error,
   });

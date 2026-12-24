@@ -8,12 +8,14 @@ import {
   type AcpTransport,
   explainAcpClose,
   explainAcpEnd,
+  isClosedConnection,
   type ProcessEnd,
 } from "./acp-connection";
 import { PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
 import { type ProviderClientOperationError, providerFailure } from "./provider-client-effects";
 
 const logger = createOpenBotLogger("acp-remote-connection");
+const EXIT_REPORT_WAIT_MS = 2_000;
 
 export interface RemoteAcpConnectionOptions {
   provider: string;
@@ -222,8 +224,19 @@ export class RemoteAcpConnection implements AcpTransport {
     return yield* explainAcpEnd(this.options.label, this.#stopping, error, ended, context);
   });
 
-  explainClose(error: unknown): Error {
-    return explainAcpClose(this.options.label, this.#stopping, this.#ended, error);
+  readonly awaitExitAfterClose = Effect.fn("RemoteAcpConnection.awaitExitAfterClose")(function* (
+    this: RemoteAcpConnection,
+    error: unknown,
+  ): Effect.fn.Return<void> {
+    if (!this.#ended || !isClosedConnection(error)) return;
+    yield* Deferred.await(this.#ended).pipe(
+      Effect.map(() => undefined),
+      Effect.timeoutOrElse({ duration: EXIT_REPORT_WAIT_MS, orElse: () => Effect.void }),
+    );
+  });
+
+  explainClose(error: unknown, providerLost: boolean): Error {
+    return explainAcpClose(this.options.label, this.#stopping, this.#ended, error, providerLost);
   }
 
   #fail(error: Error, socket: WebSocket): void {

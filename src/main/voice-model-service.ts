@@ -182,6 +182,10 @@ function modelFilesFor(modelId: DownloadedModelId): readonly VoiceModelFile[] {
   return files;
 }
 
+export function hasVoiceModelFiles(modelId: DownloadedModelId, directory: string): boolean {
+  return modelFilesFor(modelId).every((file) => existsSync(join(directory, file.name)));
+}
+
 const RETIRED_MODEL_FILES: Partial<Record<DownloadedModelId, readonly string[]>> = {
   "whisper-turbo": ["turbo-decoder.int8.onnx"],
 };
