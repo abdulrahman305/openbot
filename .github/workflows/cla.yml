@@ -9,7 +9,7 @@ name: CLA
 # safe here because no step checks out or runs the pull request's code: the job checks out the
 # default branch and reads the pull request only through the API.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
