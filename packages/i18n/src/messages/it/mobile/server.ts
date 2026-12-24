@@ -361,6 +361,16 @@ export const messages = {
   "mobile.server.threads.actions": "Azioni del thread",
   "mobile.server.threads.stop": "Interrompi thread",
   "mobile.server.threads.close": "Archivia",
+  "mobile.server.threads.archiveFinished.title": "Archivia thread terminati",
+  "mobile.server.threads.archiveFinished.day": "Più vecchi di 1 giorno",
+  "mobile.server.threads.archiveFinished.threeDays": "Più vecchi di 3 giorni",
+  "mobile.server.threads.archiveFinished.week": "Più vecchi di 1 settimana",
+  "mobile.server.threads.archiveFinished.all": "Tutti i terminati",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "{count} thread archiviato",
+    other: "{count} thread archiviati",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Annulla",
   "mobile.server.threads.reopen": "Ripristina",
   "mobile.server.threads.queued": "Messaggi in attesa in questo thread",
   "mobile.server.threads.failedTitle": "Il thread non è riuscito",
@@ -617,6 +627,10 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "San Paolo",
   "mobile.server.settings.voiceModelDescription":
     "Gli agenti su questo server usano questo modello per trascrivere l’audio dei video senza sottotitoli.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "La lingua che parli. Questo modello conosce solo queste lingue e non rileva la lingua da solo.",
+  "mobile.server.settings.voiceLanguageAutomatic":
+    "La lingua che parli. «Automatica» la riconosce dalla registrazione.",
   "mobile.server.settings.voiceModelLoading": "Caricamento del riconoscimento vocale…",
   "mobile.server.settings.voiceModelLoadFailed": "Impossibile caricare il modello di riconoscimento vocale del server.",
   "mobile.server.settings.voiceModelSaveFailed": "Impossibile cambiare il modello di riconoscimento vocale. Riprova.",

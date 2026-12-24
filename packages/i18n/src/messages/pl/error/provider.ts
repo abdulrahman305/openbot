@@ -326,6 +326,20 @@ export const messages = {
     "Plan dostawcy modelu przyjmuje tylko {limit} tokenów na minutę. Ta wiadomość potrzebuje {requested} tokenów, bo zawiera też instrukcje i narzędzia agenta. Czekanie ani krótsza wiadomość tego nie naprawi. Wybierz inny model albo większy plan na koncie dostawcy.",
   "error.provider.opencodeFreeLimit":
     "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit. Aby kontynuować, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minutę. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    few: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minuty. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    many: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minut. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    other:
+      "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minuty. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} godzinę. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    few: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} godziny. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    many: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} godzin. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+    other:
+      "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} godziny. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+  },
   "error.provider.opencodeProviderFailed":
     "Wystąpił błąd po stronie dostawcy modelu. Twoje połączenie nie jest przyczyną. Spróbuj ponownie później lub wybierz inny model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -369,6 +383,8 @@ export const messages = {
     "Ten dostawca potrzebuje IPv6, a IPv6 jest wyłączone na tym komputerze. Włącz IPv6 i spróbuj ponownie. W WSL usuń ipv6.disable=1 z .wslconfig i uruchom wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Ustawienia zabezpieczeń systemu Windows, takie jak Inteligentna kontrola aplikacji, nie pozwoliły uruchomić tego dostawcy. Użyj innego dostawcy.",
+  "error.provider.windowsBlockedStart":
+    "System Windows lub program zabezpieczający na komputerze, na którym działa OpenBot, mógł nie pozwolić uruchomić {provider}, na przykład Inteligentna kontrola aplikacji lub program antywirusowy. Spróbuj ponownie. Jeśli znów się nie uda, użyj innego dostawcy.",
   "error.provider.windowsBlockedUpdate":
     "System Windows lub program zabezpieczający na tym komputerze, taki jak Inteligentna kontrola aplikacji lub program antywirusowy, zablokował plik nowej wersji {provider}. OpenBot nadal używa obecnej wersji.",
   "error.provider.opencodeDatabaseNewer":
@@ -656,6 +672,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Logowanie nie zostało ukończone: {reason}",
   "error.provider.acpSignInNetwork":
     "Logowanie nie mogło połączyć się z serwerem dostawcy. Sprawdź połączenie sieciowe i ustawienia DNS komputera, na którym działa OpenBot, a następnie spróbuj ponownie.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor nie otworzył strony logowania w przeglądarce. Wybierz „Zaloguj się kodem”, aby otworzyć stronę z OpenBot, albo połącz się kluczem API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "Logowanie do Cursor nie zostało ukończone. Spróbuj ponownie. Jeśli znów się nie uda, sprawdź, czy VPN lub program antywirusowy nie blokuje Cursor na tym komputerze.",
   "error.provider.acpSignOutFailed": "Wylogowanie nie zostało ukończone.",
   "error.provider.acpSignOutFailedReason": "Wylogowanie nie zostało ukończone: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -718,6 +738,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "Agent zatrzymał się, zanim odpowiedział.",
   "error.provider.customAgentProtocolVersion": "Agent używa ACP w wersji {version}. OpenBot używa wersji 1.",
   "error.provider.customAgentCheckFailed": "Agent nie odpowiedział jak agent ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} nie przyjął żądania sesji od OpenBota. Zaktualizuj {agent} lub zmień jego polecenie w sekcji Własni agenci.",
   "error.provider.customAgentRemoveBusy":
     "Zaczekaj na zakończenie aktywnej tury i kolejki, zanim usuniesz tego własnego agenta.",
   "error.provider.customAgentNone": "Nie zapisano żadnego własnego agenta.",
@@ -829,6 +851,8 @@ export const messages = {
     "OpenBot nie połączył się z dostawcą modelu. Sprawdź połączenie sieciowe komputera, na którym działa OpenBot, a potem spróbuj ponownie.\n{detail}",
   "error.provider.piToolInvalid": "Narzędzie zwróciło nieprawidłowy wynik.",
   "error.provider.piSignIn": "Użyj /login w Pi na komputerze hosta. Zamknij Pi po zakończeniu logowania.",
+  "error.provider.piSetup":
+    "Pi nie ma jeszcze modelu. Otwórz Dostawcy (na serwerze: Ustawienia serwera > Dostawcy), otwórz „Własny dostawca”, kliknij „Dodaj” i ustaw „Działa w” na Pi. Na serwerze robi to właściciel lub administrator w aplikacji desktopowej lub webowej. Możesz też użyć /login w Pi na komputerze hosta. Zamknij Pi po zakończeniu logowania.",
   "error.provider.museBusy": "Sesja Muse Code jest zajęta.",
   "error.provider.museStopped": "Klient Muse Code nie działa.",
   "error.provider.museUnexpectedProvider": "Muse Code zwrócił nieoczekiwanego dostawcę modelu.",

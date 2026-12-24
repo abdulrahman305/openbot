@@ -155,6 +155,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Остановлено. Продолжите или переназначьте эту задачу.",
   "error.backend.channelSteerUnconfirmed":
     "Агент не подтвердил, что получил ваше новое сообщение. Проверьте его последний ответ, затем продолжите или переназначьте эту задачу.",
+  "error.backend.channelTaskUnconfirmed":
+    "У предыдущего запуска нет подтверждённого результата. Проверьте его работу, прежде чем продолжить.",
   "error.backend.channelRoutingUnreadable": "Ведущий не смог распределить это сообщение. Назначьте его участнику.",
   "error.backend.channelRoutingFailed": "Не удалось выполнить маршрутизацию. Выберите участника или повторите попытку.",
   "error.backend.channelLeadTimedOut": "Ведущий канала не ответил вовремя. Выберите участника или повторите попытку.",
@@ -411,6 +413,8 @@ export const messages = {
     "Этот сервер выполняет вход только по адресу {url}. Измените URL на этот адрес, затем войдите снова.",
   "error.backend.mcpSignInCancelled": "Вход отменён.",
   "error.backend.mcpSignInTimedOut": "Вход в браузере не был завершён.",
+  "error.backend.mcpSignInReturnTaken":
+    "Другая программа на этом компьютере блокирует возврат со страницы входа. Закройте другие копии OpenBot, перезапустите OpenBot и войдите снова. Также можно войти через приложение OpenBot на телефоне или на openbot.run/app.",
   "error.backend.mcpSignInRefused": "Страница входа отказала в доступе. Войдите снова.",
   "error.backend.mcpSignInResponseTimedOut": "Ответ на вход не пришёл вовремя.",
   "error.backend.mcpSignInMetadataUnreadable":

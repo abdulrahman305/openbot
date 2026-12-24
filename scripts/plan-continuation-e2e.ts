@@ -83,6 +83,7 @@ interface FakeTurn {
   exits?: boolean;
   delayMs?: number;
   holdUntil?: string;
+  streams?: string[];
   takesSteer?: boolean;
   showsCalls?: boolean;
   background?: string;
@@ -154,6 +155,11 @@ const log = (entry) => fs.appendFileSync(LOG, JSON.stringify(entry) + "\\n");
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const finish = (turn) => {
   timers.delete(turn.turnId);
+  if (turn.script.streams && turn.script.streams.length > 0) {
+    const delta = turn.script.streams.shift();
+    write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: "message-" + turn.turnId, delta } });
+    return timers.set(turn.turnId, setTimeout(() => finish(turn), 30));
+  }
   const plan = (turn.script.steps || []).map(([step, status]) => ({ step, status }));
   if (plan.length > 0 || turn.script.planUpdate === "cleared") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
   if (turn.script.planUpdate === "untracked") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, untracked: true } });
@@ -4371,6 +4377,48 @@ try {
     return { turns: turns.length, checks: ran.length };
   });
 
+  await check("a thread that is read during a reply shows each part of the reply one time", async () => {
+    const agent = await createAgent("ThreadReader");
+    const parts = Array.from({ length: 40 }, (_, index) => `Part ${index}. `);
+    const answer = parts.join("").trimEnd();
+    const since = current.events.length;
+    const task = await runCauseEffect(
+      current.service.startTask({
+        agentId: agent.id,
+        text: `Write the parts. ${plan({ steps: [], streams: parts, answer })}`,
+      }),
+    );
+    const reads: { text: string; messageId: string; revision: number; nextEvent: number }[] = [];
+    await waitFor("the reply to end", () => {
+      const thread = current.service.readTask(agent.id, task.id);
+      const message = thread.messages.find((item) => item.author === "assistant" && item.text.startsWith("Part 0."));
+      if (!message) return false;
+      if (message.status !== "streaming") return true;
+      reads.push({
+        text: message.text,
+        messageId: message.id,
+        revision: thread.revision,
+        nextEvent: current.events.length,
+      });
+      return false;
+    });
+    assert.ok(reads.length > 5, "The thread is read during the reply.");
+    const deltas = current.events
+      .map((event, index) => ({ event, index }))
+      .slice(since)
+      .flatMap(({ event, index }) => (event.type === "agent-task-conversation-delta" ? [{ ...event, index }] : []));
+    assert.ok(deltas.length > 5, "The reply arrives in parts.");
+    for (const read of reads) {
+      const later = deltas
+        .filter((delta) => delta.messageId === read.messageId && delta.index >= read.nextEvent)
+        .filter((delta) => delta.revision > read.revision)
+        .map((delta) => delta.delta)
+        .join("");
+      assert.equal((read.text + later).trimEnd(), answer, "A read and the later parts give the reply one time.");
+    }
+    return { reads: reads.length, deltas: deltas.length };
+  });
+
   await check("a routine run does not continue", async () => {
     const agent = await createAgent("Routine");
     const routine = current.service.createRoutine(
@@ -5482,6 +5530,37 @@ try {
     },
   );
 
+  await check("a Gemini live voice call in a side thread keeps its request and answer in that thread", async () => {
+    const agent = await createAgent("Voicethread");
+    const task = await runCauseEffect(
+      current.service.startTask({ agentId: agent.id, text: `Start. ${plan({ steps: [], answer: "Started." })}` }),
+    );
+    const threadTexts = () => current.service.readTask(agent.id, task.id).messages.map((message) => message.text);
+    await waitFor("the called thread to start", () => threadTexts().includes("Started."));
+    await assert.rejects(
+      runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: "openbot-thread-gone" })),
+    );
+    const { sessionId } = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: task.id }));
+    const answers: string[] = [];
+    const onVoice = (event: GeminiLiveEvent) => {
+      if (event.type === "answer" && event.sessionId === sessionId) answers.push(event.text);
+    };
+    current.service.on("geminiLive", onVoice);
+    const request = `Update the media page. ${plan({ steps: [], answer: "The media page is new." })}`;
+    await runCauseEffect(current.service.askGeminiLive({ sessionId, callId: "thread-call", request, heard: [] }));
+    await waitFor("the spoken answer of the thread", () => answers.length > 0);
+    current.service.off("geminiLive", onVoice);
+    await runCauseEffect(current.service.stopGeminiLive(sessionId));
+    assert.deepEqual(answers, ["The media page is new."]);
+    assert.ok(threadTexts().includes(request) && threadTexts().includes("The media page is new."));
+    const main = await runCauseEffect(current.service.readConversation(agent.id));
+    assert.ok(
+      main.messages.every((message) => !message.text.includes("media page")),
+      "The main chat gets nothing.",
+    );
+    return { answers };
+  });
+
   await check(
     "a Gemini live voice request gets its answers once, after the finish check and the continuation",
     async () => {
@@ -5489,7 +5568,7 @@ try {
       const gap = (missing: string): Verdict => ({ verdict: "continue", missing, delayMs: 3_000 });
       const call = async (name: string) => {
         const agent = await createAgent(name);
-        const session = await runCauseEffect(current.service.startGeminiLive(agent.id));
+        const session = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id }));
         const answers: [string, string][] = [];
         const onVoice = (event: GeminiLiveEvent) => {
           if (event.type === "answer" && event.sessionId === session.sessionId)

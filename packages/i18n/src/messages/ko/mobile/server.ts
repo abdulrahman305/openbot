@@ -343,6 +343,13 @@ export const messages = {
   "mobile.server.threads.actions": "스레드 작업",
   "mobile.server.threads.stop": "스레드 중지",
   "mobile.server.threads.close": "보관",
+  "mobile.server.threads.archiveFinished.title": "완료된 스레드 보관",
+  "mobile.server.threads.archiveFinished.day": "1일 이상 지남",
+  "mobile.server.threads.archiveFinished.threeDays": "3일 이상 지남",
+  "mobile.server.threads.archiveFinished.week": "1주 이상 지남",
+  "mobile.server.threads.archiveFinished.all": "완료된 항목 모두",
+  "mobile.server.threads.archiveFinished.done": { other: "스레드 {count}개를 보관했습니다" },
+  "mobile.server.threads.archiveFinished.undo": "실행 취소",
   "mobile.server.threads.reopen": "복원",
   "mobile.server.threads.queued": "이 스레드에서 대기 중인 메시지",
   "mobile.server.threads.failedTitle": "스레드가 실패했어요",
@@ -590,6 +597,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "상파울루",
   "mobile.server.settings.voiceModelDescription":
     "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
+  "mobile.server.settings.voiceLanguageAutomatic": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "mobile.server.settings.voiceModelLoading": "음성 인식을 불러오는 중…",
   "mobile.server.settings.voiceModelLoadFailed": "서버의 음성 인식 모델을 불러오지 못했어요.",
   "mobile.server.settings.voiceModelSaveFailed": "음성 인식 모델을 변경하지 못했어요. 다시 시도해 주세요.",

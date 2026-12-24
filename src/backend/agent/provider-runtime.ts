@@ -441,6 +441,7 @@ export interface ProviderHooks {
   sharedRoot(): string;
   onProviderResumed(provider: AgentProvider): void;
   onProviderHeld?(provider: AgentProvider): void;
+  onSignInRecheckEnded?(): void;
   releasePersonWaits?(provider: AgentProvider): void;
   endDroppedTurns?(provider: AgentProvider): Effect.Effect<void>;
   onProviderActivated(provider: AgentProvider, configRevision: number): Effect.Effect<void, ProviderOperationFailed>;
@@ -457,6 +458,7 @@ export interface ProviderHooks {
 export interface ProviderPort {
   isReady(): boolean;
   clientFor(provider: AgentProvider): AgentClient | null;
+  startsOwnProcess(agent: AgentSummary): boolean;
   clientForAgent(agent: AgentSummary): AgentClient | null;
   lastCompactionMode(agent: AgentSummary): AgentClient["contextCompaction"] | undefined;
   listModels(): AgentModelOption[];
@@ -693,9 +695,9 @@ export class ProviderRuntime implements ProviderPort {
       setConnecting: (provider) => this.#setProviderConnectionState(provider, "connecting", true),
       clearConnectionState: (provider) => this.#clearProviderConnectionState(provider),
       setFailure: (provider, error, version) => {
-        this.#endSignInRecheck(provider);
         if (error instanceof ProviderWithoutModelsError) this.#setOwnWithoutModels(provider, error.message);
         this.#setProviderConnectionFailure(provider, error, version);
+        this.#giveUpSignInRecheck(provider);
       },
       signedIn: (provider) => this.#hooks.onAccountSignedIn?.(provider, DEFAULT_PROVIDER_ACCOUNT_ID) ?? Effect.void,
     });
@@ -3479,6 +3481,10 @@ export class ProviderRuntime implements ProviderPort {
     return client;
   }
 
+  startsOwnProcess(agent: AgentSummary): boolean {
+    return this.#ownProcessFor(agent) !== null && !this.#confined.has(agent.id);
+  }
+
   agentClientCurrent(agent: AgentSummary): boolean {
     if (this.#withholdsGitHub(agent) !== this.#shouldWithholdGitHub(agent)) return false;
     const current = this.#confined.get(agent.id);
@@ -4451,7 +4457,7 @@ export class ProviderRuntime implements ProviderPort {
     return (
       this.#customProviderSignInMessage(provider) ??
       (provider === "pi"
-        ? sourceText("error.provider.piSignIn")
+        ? sourceText("error.provider.piSetup")
         : provider === "muse"
           ? sourceText("error.provider.museSignIn")
           : provider === "inception"
@@ -5771,7 +5777,7 @@ export class ProviderRuntime implements ProviderPort {
       requireProviderDriver(provider).hasSavedSignIn?.() ? LONG_SIGN_IN_RECHECK_DELAYS_MS : SIGN_IN_RECHECK_DELAYS_MS
     )[attempts];
     if (delayMs === undefined) {
-      this.#signInRechecks.delete(provider);
+      this.#giveUpSignInRecheck(provider);
       return;
     }
     const timer = setTimeout(() => {
@@ -5785,7 +5791,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#providerConnectionCommands.has(provider) ||
         (provider === "codex" && this.#codexLogin.pending)
       ) {
-        this.#signInRechecks.delete(provider);
+        this.#giveUpSignInRecheck(provider);
         return;
       }
       if (this.#providerStarts.has(provider) && requireProviderDriver(provider).rechecksFirstSignInFailure) {
@@ -5797,7 +5803,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#startProvider(provider, { preserveCheckErrors: true }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
-              if (this.#signInRechecks.get(provider)?.timer === null) this.#signInRechecks.delete(provider);
+              if (this.#signInRechecks.get(provider)?.timer === null) this.#giveUpSignInRecheck(provider);
             }),
           ),
           Effect.ignore,
@@ -5807,6 +5813,12 @@ export class ProviderRuntime implements ProviderPort {
     }, delayMs);
     timer.unref?.();
     this.#signInRechecks.set(provider, { attempts: attempts + 1, timer });
+  }
+
+  #giveUpSignInRecheck(provider: AgentProvider): void {
+    if (!this.#signInRechecks.has(provider)) return;
+    this.#endSignInRecheck(provider);
+    this.#hooks.onSignInRecheckEnded?.();
   }
 
   #endSignInRecheck(provider: AgentProvider): void {

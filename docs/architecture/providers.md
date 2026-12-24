@@ -1843,6 +1843,14 @@ the log of that process (`sessionSignInRefusal`, by its process ID) before it as
 An agent that just moved back up to Gemini does not wait in these two cases. It goes back down to the
 lower backup after the quick tries, or at once when Gemini needs a sign-in (`#leavesMoveUp`).
 
+On Windows, Smart App Control or an antivirus program can refuse the program that Pi or a custom ACP
+agent starts for one chat (`spawn UNKNOWN`, #17254). The provider itself runs, so this is not a failed
+provider start. `WindowsBlockedStartError` names the block and keeps the raw error for the log. A routine
+run waits 5, 15 and 30 minutes and tries again, but an agent that just moved back up from its backup model
+goes back to the backup at once. A chat message or a teammate's request fails with
+`error.provider.windowsBlockedStart`, and the note to the asking agent says that the failure can be
+temporary. `UNKNOWN` is a general Windows code, so the text names only a possible cause.
+
 A teammate's reply whose turn does not start fails, for any provider, but it keeps `unreadReply` in its
 saved delivery (#37724). OpenBot tries it again after 1, 5 and 15 minutes. It goes back to the queue
 only for the try, so a waiting reply does not block a new chat, a compaction, a provider change or a
@@ -2122,9 +2130,11 @@ it does not trust. `--trust` trusts only the folder that the process starts in, 
 process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
 the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
 `<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder. The
-model list and private prompts use an empty temporary folder (`cursorDiscoveryFolder`) that gets
+model list and private prompts use an empty temporary folder (`discoveryFolder`) that gets
 the same marker, so OpenBot never trusts the folder that it runs in. The agent already works in its
-folder, and earlier CLIs trusted every folder.
+folder, and earlier CLIs trusted every folder. A custom agent that runs `cursor-agent`, such as Cursor
+from the ACP registry, has the same `trustFolder`. The data home comes from the environment of the
+agent process, because a custom agent can set its own `CURSOR_DATA_DIR` or home folder.
 
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
@@ -2376,11 +2386,15 @@ fails with `-32602` and "Layer 'user-toml': cannot write config file". `AcpFlavo
 reads that failure as a change that applied. A Full access Mistral agent saves the value, so it
 becomes the default of each new Vibe session, also in a terminal. Vibe answers a lost session with
 `-32602` and `{ session_id: <id> }`, which `MISTRAL_ACP_FLAVOR` reads as a missing session.
-An older Vibe cannot read a session that a newer Vibe saved: Vibe 3.1.0 refuses the plugin skill
-names of 3.1.1 and later (`vibe-security:<skill>`), and a block of the newest Vibe moves the copy back
-to the pinned version. Vibe answers that `session/load` with `-31002` and "Invalid Unified session
-store: …". `isUnloadableSession` in `acp-client.ts` reads it as a missing session, so the chat starts a
-new Vibe session with the history handoff, as for a damaged session database (#19447).
+An older Vibe cannot read a session that a newer Vibe saved, and a block of the newest Vibe moves the
+copy back to the pinned version. So keep the pin close to the newest Vibe. Vibe 3.1.0, the pin before
+3.2.9, refused the tool calls that 3.1.5 saved with `-31002` and "Invalid request parameters
+(effect.toolCallId: Extra inputs are not permitted)", and each message in that chat failed (#16320).
+Vibe 3.2.9 opens the sessions of 3.1.0, 3.1.5 and 3.2.0. Vibe 3.1.0 also refuses the plugin skill
+names of 3.1.1 and later (`vibe-security:<skill>`), with `-31002` and "Invalid Unified session
+store: …". `isUnloadableSession` in `acp-client.ts` reads only this second answer as a missing session,
+so the chat starts a new Vibe session with the history handoff, as for a damaged session database
+(#19447).
 
 No frozen Team API protocol knows `mistral`. The host hides Mistral agents, models, status, and
 sign-in state from peers below protocol 8, and `providers-v8` carries it.
@@ -3229,9 +3243,20 @@ characters, and `tool_search` cannot find a hashed name, so the server names are
 (`piMcpServerName`, `openbot_` and 8 hex characters). Secrets are supplied through process state,
 not copied into the extension source. A Workspace only Pi runs in a sandbox that its MCP servers
 would inherit, so OpenBot starts each stdio server itself (`mcp-stdio-relay.ts`) and registers it
-in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session of the server
-starts its own process, and the process stops with that session or with the thread. The Access
+in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session has its
+own process of the server, and the process stops with that session or with the thread. The Access
 setting does not limit MCP servers, as for Claude and Codex (#6191).
+
+The stdio relay remembers the answers to `initialize` and to the first page of each list
+(`mcp-stdio-lists.ts`), in memory only and for at most 60 minutes. A new session of an equal server gets
+these answers with no process. The server starts at the first request that the relay cannot answer,
+usually the first tool call. The relay then compares the lists and sends `list_changed` when one is
+different. Two servers are equal when the command, arguments, environment, folder, client capabilities, and
+the size and date of the program and of each file in the arguments are equal. A change in a file that
+the program imports is not visible to the relay: the old list stays until the first call, the time
+limit, or a check of the server in the settings (`inspectMcpServer`), which deletes all remembered answers.
+A server that sends a request or a notification before its first call, that has more than one page of
+tools, or that has no tools always starts with the session.
 
 Pi reads its input only after the `session_start` handlers of its extensions end
 ([earendil-works/pi#12147](https://github.com/earendil-works/pi/issues/12147)). A user extension that
@@ -3363,7 +3388,10 @@ variants. A Muse CLI without `account/read` stays "not verified" and keeps runni
 Muse profile generation fails before the CLI starts. The pinned native host still starts inherited
 MCP servers with `--disable-shell`, `--disable-write`, empty hooks, and session `mcpServers: {}`.
 It cannot meet the tool-free profile requirement. Generate the profile with another provider,
-then select Muse for the agent. The local echo test and synthetic MCP marker record this limit in
+then select Muse for the agent. For the same reason, workflow model steps and AI conditions do not
+offer Muse models (`providerRunsToolless` in `packages/contracts/src/agent-providers.ts`), and a
+saved step that names Muse fails with `error.workflow.providerNoSteps` before a client starts. The
+local echo test and synthetic MCP marker record this limit in
 `.openbot-build/muse-check/profile-mcp.mjs` and `profile-mcp-report.json`; this is not a live model
 authentication test.
 

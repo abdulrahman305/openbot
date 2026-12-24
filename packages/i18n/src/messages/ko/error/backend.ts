@@ -151,6 +151,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "중지됨. 이 작업을 계속하거나 다시 배정하세요.",
   "error.backend.channelSteerUnconfirmed":
     "에이전트가 새 메시지를 받았는지 확인하지 않았습니다. 마지막 답변을 확인한 다음 이 작업을 계속하거나 다시 배정하세요.",
+  "error.backend.channelTaskUnconfirmed":
+    "이전 실행의 결과가 확인되지 않았어요. 다시 시작하기 전에 작업 내용을 확인하세요.",
   "error.backend.channelRoutingUnreadable": "리더가 이 메시지를 배정하지 못했어요. 멤버에게 다시 배정하세요.",
   "error.backend.channelRoutingFailed": "라우팅에 실패했어요. 멤버를 선택하거나 다시 시도해 주세요.",
   "error.backend.channelLeadTimedOut": "채널 리더가 제시간에 답하지 않았어요. 멤버를 선택하거나 다시 시도해 주세요.",
@@ -398,6 +400,8 @@ export const messages = {
     "이 서버는 {url}에서만 로그인할 수 있습니다. URL을 이 주소로 바꾼 다음 다시 로그인하세요.",
   "error.backend.mcpSignInCancelled": "로그인이 취소되었어요.",
   "error.backend.mcpSignInTimedOut": "브라우저에서 로그인을 마치지 않았어요.",
+  "error.backend.mcpSignInReturnTaken":
+    "이 컴퓨터의 다른 프로그램이 로그인 페이지에서 돌아오는 것을 차단합니다. 다른 OpenBot을 닫고 OpenBot을 다시 시작한 다음 다시 로그인하세요. OpenBot 휴대폰 앱이나 openbot.run/app에서도 로그인할 수 있습니다.",
   "error.backend.mcpSignInRefused": "로그인 페이지에서 접근을 거부했어요. 다시 로그인하세요.",
   "error.backend.mcpSignInResponseTimedOut": "로그인 응답이 제시간에 도착하지 않았어요.",
   "error.backend.mcpSignInMetadataUnreadable":

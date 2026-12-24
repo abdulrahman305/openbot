@@ -159,6 +159,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "停止しました。このタスクを続行するか、再割り当てしてください。",
   "error.backend.channelSteerUnconfirmed":
     "エージェントは新しいメッセージを受け取ったことを確認していません。最後の返信を確認してから、このタスクを続行するか再割り当てしてください。",
+  "error.backend.channelTaskUnconfirmed":
+    "前回の実行に確認済みの結果がありません。再開する前に、その作業を確認してください。",
   "error.backend.channelRoutingUnreadable":
     "リーダーがこのメッセージを振り分けられませんでした。メンバーに再割り当てしてください。",
   "error.backend.channelRoutingFailed": "ルーティングに失敗しました。メンバーを選択するか、もう一度お試しください。",
@@ -431,6 +433,8 @@ export const messages = {
     "このサーバーは {url} でのみサインインできます。URL をこのアドレスに変更してから、もう一度サインインしてください。",
   "error.backend.mcpSignInCancelled": "サインインはキャンセルされました。",
   "error.backend.mcpSignInTimedOut": "ブラウザーでサインインが完了しませんでした。",
+  "error.backend.mcpSignInReturnTaken":
+    "このコンピューターの別のプログラムが、サインインページからの戻りをブロックしています。ほかの OpenBot を閉じ、OpenBot を再起動してから、もう一度サインインしてください。OpenBot のスマートフォンアプリまたは openbot.run/app からもサインインできます。",
   "error.backend.mcpSignInRefused": "サインインページでアクセスが拒否されました。もう一度サインインしてください。",
   "error.backend.mcpSignInResponseTimedOut": "サインインの応答が時間内に届きませんでした。",
   "error.backend.mcpSignInMetadataUnreadable":

@@ -342,6 +342,14 @@ export const messages = {
     "モデルプロバイダーのプランでは 1 分あたり {limit} トークンまでしか受け付けません。このメッセージにはエージェントの指示とツールも含まれるため、{requested} トークンが必要です。待っても、メッセージを短くしても解決しません。別のモデルを選ぶか、プロバイダーのアカウントでより大きなプランを選んでください。",
   "error.provider.opencodeFreeLimit":
     "OpenCode の無料モデルが使用量の上限に達しました。この上限はすべての無料モデルで共有されます。続けるには、OpenCode の設定に OpenCode Go のキーを貼り付けるか、別のプロバイダーのモデルを選択してください。",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    other:
+      "OpenCode の無料モデルが使用量の上限に達しました。この上限はすべての無料モデルで共有され、アカウントには紐づいていません。約 {count} 分後にリセットされます。今すぐ続けるには、OpenCode の設定に OpenCode Go のキーを貼り付けるか、別のプロバイダーのモデルを選択してください。",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    other:
+      "OpenCode の無料モデルが使用量の上限に達しました。この上限はすべての無料モデルで共有され、アカウントには紐づいていません。約 {count} 時間後にリセットされます。今すぐ続けるには、OpenCode の設定に OpenCode Go のキーを貼り付けるか、別のプロバイダーのモデルを選択してください。",
+  },
   "error.provider.opencodeProviderFailed":
     "モデルプロバイダー側で障害が発生しました。お使いの接続は原因ではありません。後でもう一度試すか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -386,6 +394,8 @@ export const messages = {
     "このプロバイダーには IPv6 が必要ですが、このコンピューターでは IPv6 がオフになっています。IPv6 をオンにしてから、もう一度お試しください。WSL では、.wslconfig から ipv6.disable=1 を削除し、wsl --shutdown を実行してください。",
   "error.provider.windowsBlocked":
     "スマート アプリ コントロールなどの Windows のセキュリティ設定により、このプロバイダーを起動できませんでした。別のプロバイダーを使ってください。",
+  "error.provider.windowsBlockedStart":
+    "OpenBot を実行しているコンピューターの Windows またはセキュリティ プログラム（スマート アプリ コントロールやウイルス対策ソフトなど）が、{provider} の起動を妨げた可能性があります。もう一度試してください。それでも失敗する場合は、別のプロバイダーを使ってください。",
   "error.provider.windowsBlockedUpdate":
     "Windows またはこのコンピューターのセキュリティ プログラム（スマート アプリ コントロールやウイルス対策ソフトなど）が、{provider} の新しいバージョンのファイルをブロックしました。OpenBot は現在のバージョンを引き続き使います。",
   "error.provider.opencodeDatabaseNewer":
@@ -679,6 +689,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "サインインが完了しませんでした: {reason}",
   "error.provider.acpSignInNetwork":
     "サインインでプロバイダーのサーバーに接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続と DNS 設定を確認してから、もう一度お試しください。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor はブラウザーでサインインページを開けませんでした。「コードでログイン」を選んで OpenBot からページを開くか、Cursor の API キーで接続してください。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor のサインインが完了しませんでした。もう一度お試しください。再び失敗する場合は、VPN やウイルス対策ソフトがこのコンピューターで Cursor をブロックしていないか確認してください。",
   "error.provider.acpSignOutFailed": "サインアウトが完了しませんでした。",
   "error.provider.acpSignOutFailedReason": "サインアウトが完了しませんでした: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -741,6 +755,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "このエージェントは ACP バージョン {version} を使用しています。OpenBot はバージョン 1 を使用します。",
   "error.provider.customAgentCheckFailed": "エージェントは ACP エージェントとして応答しませんでした。",
+  "error.provider.customAgentRequestRefused":
+    "{agent} は OpenBot からのセッション要求を受け付けませんでした。{agent} を更新するか、カスタムエージェントでコマンドを変更してください。",
   "error.provider.customAgentRemoveBusy":
     "このカスタムエージェントを削除する前に、実行中のターンとキューが終わるまでお待ちください。",
   "error.provider.customAgentNone": "保存されたカスタムエージェントはありません。",
@@ -861,6 +877,8 @@ export const messages = {
   "error.provider.piToolInvalid": "ツールが無効な結果を返しました。",
   "error.provider.piSignIn":
     "ホストコンピューターの Pi で /login を使用してください。サインインが完了したら Pi を閉じてください。",
+  "error.provider.piSetup":
+    "Pi にはまだモデルがありません。「プロバイダー」（サーバーでは「サーバーの設定 > プロバイダー」）で「カスタムプロバイダー」を開き、「追加」をクリックして、「実行環境」を Pi にしてください。サーバーでは、オーナーまたは管理者がデスクトップアプリか Web アプリでこれを行います。ホストコンピューターの Pi で /login を使うこともできます。サインインが完了したら Pi を閉じてください。",
   "error.provider.museBusy": "Muse Code のセッションはビジー状態です。",
   "error.provider.museStopped": "Muse Code クライアントが実行されていません。",
   "error.provider.museUnexpectedProvider": "Muse Code が予期しないモデルプロバイダーを返しました。",

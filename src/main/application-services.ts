@@ -36,6 +36,7 @@ import {
   defaultVoiceSettings,
   type EmailErrorCode,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
+  type HostVoiceLanguageInput,
   type HostVoiceModelChange,
   IPC_ENDPOINTS,
   isAvatarColor,
@@ -125,11 +126,12 @@ import { diskRestoreEnded, diskRestoring } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../backend/library-folders-store";
 import { MailboxStore } from "../backend/mailbox-store";
-import { McpOAuth } from "../backend/mcp-oauth-provider";
+import { MCP_OAUTH_REDIRECT_PORT, McpOAuth } from "../backend/mcp-oauth-provider";
 import { DiscordConnectFailed, toDiscordConnectFailed } from "../backend/messaging/discord/discord-connect";
 import { discordDriver, downloadDiscordAttachment } from "../backend/messaging/discord/discord-driver";
 import { MessagingOperationFailed, MessagingService } from "../backend/messaging/messaging-service";
 import type { MessagingPostFailure } from "../backend/messaging/messaging-threads";
+import { SavedMessagingFiles } from "../backend/messaging/saved-files";
 import { SlackConnectFailed, toSlackConnectFailed } from "../backend/messaging/slack/slack-connect";
 import { slackDriver } from "../backend/messaging/slack/slack-driver";
 import { telegramDriver } from "../backend/messaging/telegram/telegram-driver";
@@ -439,7 +441,7 @@ import { localSkillLearner } from "./local-skill-learner";
 import { LocalSkillLibrary } from "./local-skill-library";
 import { localSkillTools } from "./local-skill-tools";
 import { createLoginItem } from "./login-item";
-import { LogoColorService } from "./logo-color-service";
+import { LOGO_COLOR_PREFERENCE_FILE, LogoColorService } from "./logo-color-service";
 import { captureMacDisplay } from "./mac-display-capture";
 import type { MacHapticFeedback } from "./mac-haptic-feedback";
 import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
@@ -486,11 +488,7 @@ import {
 } from "./mcp-access-store";
 import { McpHostSignIns } from "./mcp-host-sign-ins";
 import { McpOAuthProxySettingsFile } from "./mcp-oauth-proxy-store";
-import {
-  MCP_OAUTH_REDIRECT_PATHS,
-  MCP_OAUTH_REDIRECT_PORT,
-  startMcpOAuthRedirectServer,
-} from "./mcp-oauth-redirect-server";
+import { MCP_OAUTH_REDIRECT_PATHS, startMcpOAuthRedirectServer } from "./mcp-oauth-redirect-server";
 import { McpOAuthStore } from "./mcp-oauth-store";
 import { MCP_SERVER_OWNERS_FILE, McpServerOwnersStore } from "./mcp-server-owners-store";
 import {
@@ -504,12 +502,14 @@ import {
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
 import { MessagingInstallAttempts } from "./messaging-install-attempts";
+import { MissingLinkHosts } from "./missing-link-hosts";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
 import { NearWalletService } from "./near-wallet-service";
 import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
 import { NearWalletStore } from "./near-wallet-store";
+import { createNewAgentSkillsStore } from "./new-agent-skills-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
@@ -710,7 +710,6 @@ const V2_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v2.json";
 const ROUTINE_FEED_FILE = "openbot-routine-feed-v1.json";
 const LEGACY_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v1.json";
 const LANGUAGE_PREFERENCE_FILE = "openbot-language-preference-v1.json";
-const LOGO_COLOR_PREFERENCE_FILE = "openbot-logo-color-preference-v1.json";
 export const APPEARANCE_PREFERENCE_FILE = "openbot-appearance-preference-v1.json";
 const INTERFACE_SIZE_PREFERENCE_FILE = "openbot-interface-size-preference-v1.json";
 const NOTIFICATION_PREFERENCE_FILE = "openbot-notification-preference-v1.json";
@@ -719,6 +718,7 @@ const BUSY_MESSAGE_MODE_PREFERENCE_FILE = "openbot-busy-message-mode-v1.json";
 const AGENT_DEFAULTS_PREFERENCE_FILE = "openbot-agent-defaults-v1.json";
 const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "openbot-agent-memory-limit-v1.json";
 const AGENT_SKILL_LIMIT_PREFERENCE_FILE = "openbot-agent-skill-limit-v1.json";
+const NEW_AGENT_SKILLS_FILE = "openbot-new-agent-skills-v1.json";
 const RETENTION_POLICY_FILE = "openbot-retention-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "openbot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "openbot-skill-learning-v1.json";
@@ -1177,6 +1177,7 @@ async function createMessagingServices({
   const whatsappAgent = new WhatsAppAgentRuntime({
     origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
   });
+  const telegramFiles = new SavedMessagingFiles(join(workspaceData, "telegram", "files"));
   const messaging = new MessagingService({
     locale: () => language.locale,
     threads: service.messaging,
@@ -1198,7 +1199,7 @@ async function createMessagingServices({
     drivers: [
       slackDriver({ ingress: signalIngress }),
       discordDriver({ ingress: signalIngress }),
-      telegramDriver({ ingress: signalIngress, history: service.messaging.history }),
+      telegramDriver({ ingress: signalIngress, history: service.messaging.history, files: telegramFiles }),
       whatsAppDriver({ runtime: whatsapp }),
       whatsAppAgentDriver({ runtime: whatsappAgent }),
     ],
@@ -1207,6 +1208,7 @@ async function createMessagingServices({
     ingress: signalIngress,
     whatsapp,
     whatsappAgent,
+    telegramFiles,
     sidebar: sidebarLayout,
     slackApp: {
       authorize: (input) =>
@@ -1758,6 +1760,7 @@ export async function createApplicationServices({
             MESSAGING_CREDENTIAL_FILE,
             INGRESS_QUEUE_KEY_FILE,
             "whatsapp",
+            "telegram",
             "messaging-downloads",
             "openbot-messaging-status-v1.json",
           ],
@@ -1816,18 +1819,21 @@ export async function createApplicationServices({
   const sharedGames = new SharedGamesStore(join(workspaceData, SHARED_GAMES_FILE));
   await runCauseEffect(sharedGames.initialize());
   const hostedSites = new HostedSiteDesktopService(
-    centralAuth,
+    localServerChild ? localServerMarketplace : centralAuth,
     () => {
       const hostId = teamStore.getIdentity()?.serverId;
       return hostId ? centralAuth.hostSiteCredential(hostId) : null;
     },
     (siteId) =>
       Effect.all([dashboardPages.clearPublicationForSite(siteId), sharedGames.forgetSite(siteId)], { discard: true }),
-    {
-      hostId: () => teamStore.getIdentity()?.serverId ?? null,
-      register: () => host.register(),
-      warn: (message, cause) => logger.warn(message, toLogValue(cause)),
-    },
+    localServerChild
+      ? null
+      : {
+          hostId: () => teamStore.getIdentity()?.serverId ?? null,
+          register: () => host.register(),
+          warn: (message, cause) => logger.warn(message, toLogValue(cause)),
+        },
+    localServerChild ? localServerMarketplace : null,
   );
   const billing = new BillingDesktopService(centralAuth, openLink);
   const referral = new ReferralDesktopService(centralAuth, openLink);
@@ -2110,6 +2116,7 @@ export async function createApplicationServices({
   const agentSkillLimit = createAgentSkillLimitPreferenceStore(
     join(app.getPath("userData"), AGENT_SKILL_LIMIT_PREFERENCE_FILE),
   );
+  const newAgentSkills = createNewAgentSkillsStore(join(app.getPath("userData"), NEW_AGENT_SKILLS_FILE));
   const memoryReview = new MemoryReviewPreferenceStore(join(app.getPath("userData"), MEMORY_REVIEW_PREFERENCE_FILE));
   const agentNotificationLevels = new AgentNotificationLevelStore(
     join(app.getPath("userData"), AGENT_NOTIFICATION_LEVELS_FILE),
@@ -2233,6 +2240,7 @@ export async function createApplicationServices({
       busyMessageMode.load(),
       agentMemoryLimit.load(),
       agentSkillLimit.load(),
+      newAgentSkills.load(),
       retentionPolicy.load(),
       agentNotificationLevels.load(),
       notificationRules.load(),
@@ -2821,6 +2829,7 @@ export async function createApplicationServices({
   performance.mark("openbot:services.computer-use");
   if (process.platform === "win32") await Effect.runPromise(sweepProviderTemp(providerTempDirectory));
   const agentApiKeys = new AgentApiKeys(join(workspaceData, "agent-api-keys"), vault.items);
+  vault.guardPersonChanges((change) => agentApiKeys.guardVaultChange(change));
   await Effect.runPromise(agentApiKeys.registerSaved());
   await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
   let workflowTriggers: WorkflowTriggers | null = null;
@@ -3069,6 +3078,7 @@ export async function createApplicationServices({
     bundledExecutables: providerRuntimes.bundledExecutables(),
     prepareAgentWorkspace: (agent) =>
       Effect.forEach(managedSkills, (skill) => skill.syncAgent(agent), { discard: true }),
+    installNewAgentSkills: (agentId) => skills.installForNewAgent(agentId),
     hostedSites: {
       list: () => hostedSites.list().pipe(toHostedSiteOperationFailed),
       publish: (input, roots) => hostedSites.publish(input, roots).pipe(toHostedSiteOperationFailed),
@@ -3343,15 +3353,28 @@ export async function createApplicationServices({
     finishRequestsBeforeExpiry: true,
   });
   const pinnedLinkHosts = new Set<string>();
+  const missingLinkHosts = new MissingLinkHosts();
+  const forgetMissingLinkHosts = () => missingLinkHosts.forgetAll();
+  centralAuth.on("hostCredentialChanged", forgetMissingLinkHosts);
+  centralAuth.on("changed", forgetMissingLinkHosts);
+  powerMonitor.on("resume", forgetMissingLinkHosts);
+  teardown.push(TEARDOWN_ORDER.teamWebRtcBridge, "the missing linked servers", () => {
+    centralAuth.off("hostCredentialChanged", forgetMissingLinkHosts);
+    centralAuth.off("changed", forgetMissingLinkHosts);
+    powerMonitor.off("resume", forgetMissingLinkHosts);
+  });
   linkTransport.on("error", (hostId, code, message) => {
     pinnedLinkHosts.delete(hostId);
     logger.warn("A server link connection failed.", { code, message: message.slice(0, 500) });
+  });
+  linkTransport.on("connectFailed", (hostId, cause) => {
+    if (authApiErrorCode(cause) === "host_not_found") pinnedLinkHosts.delete(hostId);
   });
   const pinLinkHostKey = (targetHostId: string) => {
     const own = linkHostId();
     if (pinnedLinkHosts.has(targetHostId)) return Effect.void;
     if (!own) return linkUnavailable();
-    return centralAuth.linkHostKey(own, targetHostId).pipe(
+    return missingLinkHosts.check(targetHostId, centralAuth.linkHostKey(own, targetHostId)).pipe(
       Effect.flatMap((key) => {
         if (!key) return linkUnavailable();
         linkTransport.pinHostKey(targetHostId, key);
@@ -3380,6 +3403,7 @@ export async function createApplicationServices({
     hostId: linkHostId,
     checkLink: (own, peer) =>
       centralAuth.linkHostKey(own, peer).pipe(
+        Effect.tap(() => Effect.sync(() => missingLinkHosts.forget(peer))),
         Effect.match({
           onSuccess: (key) => (key ? null : ("unverified" as const)),
           onFailure: ({ cause }) =>
@@ -3481,7 +3505,7 @@ export async function createApplicationServices({
     )
       return Effect.void;
     return found.status !== "queued" && found.turnId
-      ? service.interrupt(agentId, found.turnId)
+      ? service.interruptHandoff(agentId, deliveryId, found.turnId)
       : service.cancelQueuedMessage(agentId, deliveryId);
   };
   const flowRoutineStore = new AgentRoutineStore(store.database);
@@ -3580,6 +3604,7 @@ export async function createApplicationServices({
           Effect.map((kept) => (typeof kept === "string" ? kept : kept.id)),
           Effect.ensuring(Effect.sync(() => storageUsage.invalidate())),
         ),
+      removed: (workflowId) => service.archiveWorkflowStepThreads(workflowId),
       notify: (notice) => {
         workflowNotices.emit("notice", notice);
         forwardWorkflowNotice(notice);
@@ -3955,6 +3980,7 @@ export async function createApplicationServices({
     () => agentSkillLimit.get().limit,
     fitSkillIcon,
     () => customAgents.configs(),
+    newAgentSkills,
   );
   const marketplaceAgents = new AgentMarketplaceService(marketplaceAuth, service, skills);
   const agentTemplates = new AgentTemplateService(
@@ -3965,6 +3991,7 @@ export async function createApplicationServices({
       installVersion: (input) => skills.installVersion(input),
       library: () => skills.requireLocalLibrary(),
       installLocal: (input) => skills.installLocal(input),
+      installForNewAgent: (agentId) => skills.installForNewAgent(agentId),
     },
     marketplaceAuth,
   );
@@ -4793,6 +4820,7 @@ export async function createApplicationServices({
             voiceModel: {
               snapshot: () => hostVoiceModel.snapshot(),
               change: (change: HostVoiceModelChange) => hostVoiceModel.change(change),
+              setLanguage: (input: HostVoiceLanguageInput) => hostVoiceModel.setLanguage(input),
             },
           }
         : {}),
@@ -5468,7 +5496,10 @@ export async function createApplicationServices({
     refused: (bearer) => centralAuth.liveSocketRefused(bearer),
     resolveProxy: resolveSessionProxy,
     changed: (topics) => {
-      if (topics.has("servers")) void Effect.runPromise(remoteServers.invalidateDirectory());
+      if (topics.has("servers")) {
+        forgetMissingLinkHosts();
+        void Effect.runPromise(remoteServers.invalidateDirectory());
+      }
       if (topics.has("profile")) void refreshAccountProfile();
       if (topics.has("credits")) forwardAccountCreditsChanged();
     },
@@ -5600,8 +5631,8 @@ export async function createApplicationServices({
                 toRemoteWorkflowError,
               ),
             apiOrigin: new URL(centralAuth.resolveApiUrl("/")).origin,
-            requestAuthorized: (path, init) =>
-              centralAuth.requestAuthorized(path, init, (value) => value).pipe(toRemoteWorkflowError),
+            requestAuthorized: (path, init, timeoutMs) =>
+              centralAuth.requestAuthorized(path, init, (value) => value, timeoutMs).pipe(toRemoteWorkflowError),
             downloadAuthorized: (path) => centralAuth.downloadAuthorized(path).pipe(toRemoteWorkflowError),
           },
           log: {

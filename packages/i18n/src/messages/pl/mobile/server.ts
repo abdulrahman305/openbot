@@ -407,6 +407,18 @@ export const messages = {
   "mobile.server.threads.actions": "Działania wątku",
   "mobile.server.threads.stop": "Zatrzymaj wątek",
   "mobile.server.threads.close": "Archiwizuj",
+  "mobile.server.threads.archiveFinished.title": "Archiwizuj zakończone wątki",
+  "mobile.server.threads.archiveFinished.day": "Starsze niż 1 dzień",
+  "mobile.server.threads.archiveFinished.threeDays": "Starsze niż 3 dni",
+  "mobile.server.threads.archiveFinished.week": "Starsze niż 1 tydzień",
+  "mobile.server.threads.archiveFinished.all": "Wszystkie zakończone",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "Zarchiwizowano {count} wątek",
+    few: "Zarchiwizowano {count} wątki",
+    many: "Zarchiwizowano {count} wątków",
+    other: "Zarchiwizowane wątki: {count}",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Cofnij",
   "mobile.server.threads.reopen": "Przywróć",
   "mobile.server.threads.queued": "Wiadomości czekające w tym wątku",
   "mobile.server.threads.failedTitle": "Wątek nie powiódł się",
@@ -676,6 +688,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
+  "mobile.server.settings.voiceLanguageAutomatic": "Język, w którym mówisz. Automatycznie rozpoznaje go z nagrania.",
   "mobile.server.settings.voiceModelLoading": "Wczytywanie rozpoznawania mowy…",
   "mobile.server.settings.voiceModelLoadFailed": "Nie udało się wczytać modelu rozpoznawania mowy serwera.",
   "mobile.server.settings.voiceModelSaveFailed": "Nie udało się zmienić modelu rozpoznawania mowy. Spróbuj ponownie.",

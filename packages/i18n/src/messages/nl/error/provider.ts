@@ -332,6 +332,16 @@ export const messages = {
     "Het abonnement van de modelaanbieder accepteert maar {limit} tokens per minuut. Dit bericht heeft {requested} tokens nodig, omdat het ook de instructies en tools van de agent bevat. Wachten of een korter bericht lost dit niet op. Kies een ander model, of een groter abonnement in het account van de aanbieder.",
   "error.provider.opencodeFreeLimit":
     "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om door te gaan, of kies een model van een andere aanbieder.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "De gratis OpenCode-modellen hebben hun gedeelde gebruikslimiet bereikt. Die is niet aan een account gekoppeld en wordt over ongeveer {count} minuut gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+    other:
+      "De gratis OpenCode-modellen hebben hun gedeelde gebruikslimiet bereikt. Die is niet aan een account gekoppeld en wordt over ongeveer {count} minuten gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "De gratis OpenCode-modellen hebben hun gedeelde gebruikslimiet bereikt. Die is niet aan een account gekoppeld en wordt over ongeveer {count} uur gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+    other:
+      "De gratis OpenCode-modellen hebben hun gedeelde gebruikslimiet bereikt. Die is niet aan een account gekoppeld en wordt over ongeveer {count} uur gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+  },
   "error.provider.opencodeProviderFailed":
     "De modelaanbieder had een storing aan zijn kant. Het ligt niet aan je verbinding. Probeer het later opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -376,6 +386,8 @@ export const messages = {
     "Deze aanbieder heeft IPv6 nodig, en IPv6 staat uit op deze computer. Zet IPv6 aan en probeer het opnieuw. Verwijder in WSL ipv6.disable=1 uit .wslconfig en voer wsl --shutdown uit.",
   "error.provider.windowsBlocked":
     "Windows-beveiligingsinstellingen, zoals Slim app-beheer, hebben het starten van deze provider verhinderd. Gebruik een andere provider.",
+  "error.provider.windowsBlockedStart":
+    "Windows of een beveiligingsprogramma op de computer waarop OpenBot draait, heeft mogelijk het starten van {provider} verhinderd, bijvoorbeeld Slim app-beheer of een antivirusprogramma. Probeer het opnieuw. Gebruik een andere provider als het weer mislukt.",
   "error.provider.windowsBlockedUpdate":
     "Windows of een beveiligingsprogramma op deze computer, zoals Slim app-beheer of een antivirusprogramma, heeft een bestand van de nieuwe versie van {provider} geblokkeerd. OpenBot blijft de huidige versie gebruiken.",
   "error.provider.opencodeDatabaseNewer":
@@ -663,6 +675,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Het inloggen is niet voltooid: {reason}",
   "error.provider.acpSignInNetwork":
     "Het inloggen kon de server van de provider niet bereiken. Controleer de netwerkverbinding en de DNS-instellingen van de computer waarop OpenBot draait en probeer het opnieuw.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor kon de inlogpagina niet in je browser openen. Kies ‘Inloggen met code’ om de pagina vanuit OpenBot te openen, of verbind met een Cursor-API-sleutel.",
+  "error.provider.cursorSignInUnfinished":
+    "Het inloggen bij Cursor is niet voltooid. Probeer het opnieuw. Als het weer mislukt, controleer dan of een VPN of een antivirusprogramma Cursor op deze computer niet blokkeert.",
   "error.provider.acpSignOutFailed": "Het uitloggen is niet voltooid.",
   "error.provider.acpSignOutFailedReason": "Het uitloggen is niet voltooid: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -723,6 +739,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "De agent is gestopt voordat hij antwoordde.",
   "error.provider.customAgentProtocolVersion": "De agent gebruikt ACP-versie {version}. OpenBot gebruikt versie 1.",
   "error.provider.customAgentCheckFailed": "De agent antwoordde niet als een ACP-agent.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} heeft de sessieaanvraag van OpenBot niet geaccepteerd. Werk {agent} bij of wijzig de opdracht in Eigen agents.",
   "error.provider.customAgentRemoveBusy":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je deze aangepaste agent verwijdert.",
   "error.provider.customAgentNone": "Er is geen aangepaste agent opgeslagen.",
@@ -838,6 +856,8 @@ export const messages = {
     "OpenBot kon geen verbinding maken met de modelaanbieder. Controleer de netwerkverbinding van de computer waarop OpenBot draait en probeer het opnieuw.\n{detail}",
   "error.provider.piToolInvalid": "De tool gaf een ongeldig resultaat terug.",
   "error.provider.piSignIn": "Gebruik /login in Pi op de hostcomputer. Sluit Pi als het inloggen klaar is.",
+  "error.provider.piSetup":
+    "Pi heeft nog geen model. Open Aanbieders (Serverinstellingen > Aanbieders op een server), open ‘Eigen aanbieder’, klik op ‘Toevoegen’ en zet ‘Draait op’ op Pi. Op een server doet een eigenaar of beheerder dit in de desktop- of webapp. Je kunt ook /login in Pi op de hostcomputer gebruiken. Sluit Pi als het inloggen klaar is.",
   "error.provider.museBusy": "De Muse Code-sessie is bezet.",
   "error.provider.museStopped": "De Muse Code-client draait niet.",
   "error.provider.museUnexpectedProvider": "Muse Code gaf een onverwachte modelaanbieder terug.",

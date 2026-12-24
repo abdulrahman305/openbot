@@ -755,6 +755,15 @@ refused erases nothing, and no thread can be made while the channel is deleted.
   recent message still streams does the summary wait.
 - The task facts in the packet have no instruction or expected result: the assignment block gives
   them.
+- A member can end only its own channel session (#14032). It calls `openbot.start_new_chat` in a
+  channel task, and its "Agent starts new chats" setting must be on. The session ends in the lane of
+  that channel (`AgentService.#startRequestedChannelContext`), when the task is complete and the
+  member has no other started task, turn or background work there. The request ends when the task
+  stops or fails without an automatic retry, and it is in memory only, so a restart drops it. The next
+  task gets a complete packet with the summary and the recent messages. The channel gets no
+  "New conversation" marker, because the other members keep their sessions. The rules in the first packet
+  tell the member to call the tool before `channel_result`: that result ends the turn, and without
+  the rule Claude Haiku and Sonnet did not follow "Start a new chat after each task."
 - The summary block is reference only. The request messages of the task are always in "Referenced
   messages", not only in the summary (#3557).
 - A delta has no replies of the member that gets it: its session already has them (#3905). It has no
@@ -1037,8 +1046,13 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   `message_thread_id`, the ID of its first message. A forum topic is one conversation, a direct chat
   is one, and a basic group finds the chain in an in-memory reply map, which a restart forgets. A
   mention starts or continues a conversation; a reply without a mention continues only a linked one.
-  Telegram has no history API, so `TelegramChatState` keeps the names and last messages it saw, in
-  memory. One Telegram Orchestrator (`telegram-orchestrator.ts`) answers every chat. A new
+  Telegram has no history API, so `TelegramChatState` keeps the names it saw in memory and the
+  messages in `projection_messaging_history`, with the Telegram ID of each file but not the file.
+  `messaging_history` with `filesOf` (a message ID) downloads the files of that one message through
+  `getFile` (`TelegramAdapter.messageWithFiles`) to `<userData>/telegram/files/<connection id>/`, and
+  a later read shows the path. A failure is not saved, so the next call tries again. The call has its
+  own limit of 2 minutes and keeps the place checks of `messaging_history`. `SavedMessagingFiles`
+  deletes the copies as it does for WhatsApp: over 2 GB for one chat, after 90 days, and at a disconnect. One Telegram Orchestrator (`telegram-orchestrator.ts`) answers every chat. A new
   conversation in a group, and a direct message, go first to the workflows' Telegram triggers (in a
   direct chat, only the triggers with a text filter); a message that starts a run does not go to the
   orchestrator ([events.md](events.md#workflow-telegram-triggers)).

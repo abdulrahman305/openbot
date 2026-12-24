@@ -136,6 +136,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "已停止。請繼續或重新分派該任務。",
   "error.backend.channelSteerUnconfirmed":
     "智慧體沒有確認收到你的新訊息。請檢視它的最後一條回覆，然後繼續或重新分派該任務。",
+  "error.backend.channelTaskUnconfirmed": "上一次執行沒有確認的結果。繼續之前，請檢查它完成的工作。",
   "error.backend.channelRoutingUnreadable": "負責人無法分派這條訊息。請將其分派給一位成員。",
   "error.backend.channelRoutingFailed": "路由失敗。請選擇一位成員，或重試。",
   "error.backend.channelLeadTimedOut": "頻道負責人未能及時響應。請選擇一位成員，或重試。",
@@ -357,6 +358,8 @@ export const messages = {
   "error.backend.mcpSignInOtherAddress": "此伺服器只能在 {url} 登入。請將 URL 改為此地址，然後重新登入。",
   "error.backend.mcpSignInCancelled": "已取消登入。",
   "error.backend.mcpSignInTimedOut": "沒有在瀏覽器中完成登入。",
+  "error.backend.mcpSignInReturnTaken":
+    "此電腦上的另一個程式阻止了從登入頁面返回。請關閉其他 OpenBot 副本，重新啟動 OpenBot，然後重新登入。你也可以透過 OpenBot 手機應用或 openbot.run/app 登入。",
   "error.backend.mcpSignInRefused": "登入頁面拒絕了訪問。請重新登入。",
   "error.backend.mcpSignInResponseTimedOut": "登入響應未能及時到達。",
   "error.backend.mcpSignInMetadataUnreadable": "OpenBot 無法讀取此伺服器的登入資訊。請檢查伺服器地址後重試。",

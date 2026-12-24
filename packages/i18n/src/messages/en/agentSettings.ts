@@ -231,7 +231,7 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.links.usage": "Usage",
   "agentSettings.links.apps": "Apps",
-  "agentSettings.links.appsScope": "All agents",
+  "agentSettings.links.appsCount": { one: "{used} of {count} app", other: "{used} of {count} apps" },
   "agentSettings.links.memories": "Memories",
   "agentSettings.links.memoriesCount": { one: "{count} saved", other: "{count} saved" },
   "agentSettings.links.skills": "Skills",
@@ -246,6 +246,8 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.checkIn.failed": "Could not change the check-in. Try again.",
   "agentSettings.runtime.workspaceNote":
     "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads and network stay available.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads stay available, but commands cannot connect directly to other computers, for example with ssh or to a database. For these connections, choose Full access.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "A command that must write outside, or that needs the GPU on a Mac, asks you first. If you accept, only that command runs outside the sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":

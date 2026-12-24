@@ -158,6 +158,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Zatrzymano. Kontynuuj lub przydziel ponownie to zadanie.",
   "error.backend.channelSteerUnconfirmed":
     "Agent nie potwierdził, że otrzymał Twoją nową wiadomość. Sprawdź jego ostatnią odpowiedź, a potem kontynuuj lub przydziel to zadanie ponownie.",
+  "error.backend.channelTaskUnconfirmed":
+    "Poprzednie wykonanie nie ma potwierdzonego wyniku. Sprawdź jego pracę, zanim wznowisz.",
   "error.backend.channelRoutingUnreadable": "Lider nie mógł przydzielić tej wiadomości. Przydziel ją członkowi.",
   "error.backend.channelRoutingFailed": "Kierowanie nie powiodło się. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadTimedOut": "Lider kanału nie odpowiedział na czas. Wybierz członka lub spróbuj ponownie.",
@@ -413,6 +415,8 @@ export const messages = {
     "Ten serwer pozwala zalogować się tylko pod adresem {url}. Zmień URL na ten adres, a potem zaloguj się ponownie.",
   "error.backend.mcpSignInCancelled": "Logowanie zostało anulowane.",
   "error.backend.mcpSignInTimedOut": "Logowanie nie zostało ukończone w przeglądarce.",
+  "error.backend.mcpSignInReturnTaken":
+    "Inny program na tym komputerze blokuje powrót ze strony logowania. Zamknij inne kopie OpenBot, uruchom OpenBot ponownie, a potem zaloguj się jeszcze raz. Możesz też zalogować się w aplikacji OpenBot na telefonie lub na openbot.run/app.",
   "error.backend.mcpSignInRefused": "Strona logowania odmówiła dostępu. Zaloguj się ponownie.",
   "error.backend.mcpSignInResponseTimedOut": "Odpowiedź logowania nie dotarła na czas.",
   "error.backend.mcpSignInMetadataUnreadable":

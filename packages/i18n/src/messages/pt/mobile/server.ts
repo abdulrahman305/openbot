@@ -350,6 +350,16 @@ export const messages = {
   "mobile.server.threads.actions": "Ações do tópico",
   "mobile.server.threads.stop": "Parar tópico",
   "mobile.server.threads.close": "Arquivar",
+  "mobile.server.threads.archiveFinished.title": "Arquivar tópicos concluídos",
+  "mobile.server.threads.archiveFinished.day": "Mais de 1 dia",
+  "mobile.server.threads.archiveFinished.threeDays": "Mais de 3 dias",
+  "mobile.server.threads.archiveFinished.week": "Mais de 1 semana",
+  "mobile.server.threads.archiveFinished.all": "Todos os concluídos",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "{count} tópico arquivado",
+    other: "{count} tópicos arquivados",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Desfazer",
   "mobile.server.threads.reopen": "Restaurar",
   "mobile.server.threads.queued": "Mensagens em espera neste tópico",
   "mobile.server.threads.failedTitle": "O tópico falhou",
@@ -611,6 +621,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Os agentes deste servidor usam este modelo para transcrever o som de vídeos que não têm legendas.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "O idioma que você fala. Este modelo conhece só estes idiomas e não detecta o idioma sozinho.",
+  "mobile.server.settings.voiceLanguageAutomatic": "O idioma que você fala. Automático o detecta a partir da gravação.",
   "mobile.server.settings.voiceModelLoading": "Carregando o reconhecimento de fala…",
   "mobile.server.settings.voiceModelLoadFailed":
     "Não foi possível carregar o modelo de reconhecimento de fala do servidor.",

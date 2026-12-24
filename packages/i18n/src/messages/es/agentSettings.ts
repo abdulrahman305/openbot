@@ -228,7 +228,7 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "Usar Preguntar antes",
   "agentSettings.links.usage": "Uso",
   "agentSettings.links.apps": "Apps",
-  "agentSettings.links.appsScope": "Todos los agentes",
+  "agentSettings.links.appsCount": { one: "{used} de {count} app", other: "{used} de {count} apps" },
   "agentSettings.links.memories": "Recuerdos",
   "agentSettings.links.memoriesCount": {
     one: "{count} guardado",
@@ -255,6 +255,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "No se pudo cambiar la revisión. Inténtalo de nuevo.",
   "agentSettings.runtime.workspaceNote":
     "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura y la red siguen disponibles.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura sigue disponible, pero los comandos no pueden conectarse directamente a otros ordenadores, por ejemplo con ssh o a una base de datos. Para estas conexiones, elige Acceso completo.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Un comando que necesite escribir fuera, o usar la GPU en un Mac, te pedirá permiso primero. Si aceptas, solo ese comando se ejecuta fuera del entorno aislado.",
   "agentSettings.runtime.workspaceEnforcedClaude":

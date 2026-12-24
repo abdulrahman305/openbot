@@ -72,6 +72,7 @@ import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/ag
 import { AGENT_QUEUE_TASK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
 import { AGENT_SESSION_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-speed-v1";
+import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_TASK_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
 import { AGENT_TASK_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-steps-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-ui-blocks-v1";
@@ -86,6 +87,7 @@ import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protoco
 import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-events-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
@@ -95,6 +97,7 @@ import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-pro
 import { APP_STUDIO_SETTING_CAPABILITY } from "@openbot/contracts/team-protocol/app-studio-setting-v1";
 import {
   type AttachmentSizeLookup,
+  addAttachmentDimensions,
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
   withAttachmentDimensions,
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
@@ -224,6 +227,7 @@ import {
   MEMORY_REVIEW_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
   NEAR_WALLET_CAPABILITY,
+  NEW_AGENT_SKILLS_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
@@ -252,6 +256,7 @@ import {
   ROUTINE_END_TIMES_CAPABILITY,
   ROUTINE_FLOW_STOP_CAPABILITY,
   ROUTINE_FLOWS_CAPABILITY,
+  ROUTINE_MODELS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_RECOVERY_CAPABILITY,
   ROUTINE_RESULTS_CAPABILITY,
@@ -365,6 +370,7 @@ import {
   type HostAppearanceEvent,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
+import { HOST_REMOTE_CONTROL_POLICY_CAPABILITY } from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
@@ -373,6 +379,7 @@ import {
   type HostRestartEvent,
   type HostRestartState,
 } from "@openbot/contracts/team-protocol/host-update-v1";
+import { HOST_VOICE_LANGUAGE_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-language-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import {
@@ -383,7 +390,12 @@ import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-v1";
 import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
-import { LIVE_VOICE_CAPABILITY, LIVE_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
+import {
+  LIVE_VOICE_CAPABILITY,
+  LIVE_VOICE_LANGUAGES_CAPABILITY,
+  LIVE_VOICE_MODEL_CAPABILITY,
+  LIVE_VOICE_THREADS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/live-voice-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
 import {
   MACHINE_RESOURCES_CAPABILITY,
@@ -694,6 +706,7 @@ import {
   routeAgentThreadReads,
   routeAgentThreadReplies,
   routeAgentThreads,
+  routeAgentThreadsArchive,
   routeAgentThreadUnread,
 } from "./team-api/route-agent-threads";
 import { routeAgentUsageLimit } from "./team-api/route-agent-usage-limit";
@@ -749,6 +762,7 @@ import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
+import { routeHostRemoteControlPolicy } from "./team-api/route-host-remote-control-policy";
 import { routeHostRestart } from "./team-api/route-host-restart";
 import { routeHostSharedInstructions } from "./team-api/route-host-shared-instructions";
 import { routeHostSignalHome } from "./team-api/route-host-signal-home";
@@ -779,6 +793,7 @@ import { routeMessagePins } from "./team-api/route-message-pins";
 import { routeMessagingStatus } from "./team-api/route-messaging-status";
 import { routeModelVisibility } from "./team-api/route-model-visibility";
 import { routeNearWallet } from "./team-api/route-near-wallet";
+import { routeNewAgentSkills } from "./team-api/route-new-agent-skills";
 import { routeNotificationRules, visibleNotificationRules } from "./team-api/route-notification-rules";
 import { routeOnePasswordConnector } from "./team-api/route-onepassword-connector";
 import { routeOpenBotMcp } from "./team-api/route-openbot-mcp";
@@ -814,6 +829,7 @@ import { routeRoutineCalendar, routeRoutineCalendarWorkflows } from "./team-api/
 import { routeRoutineCheckScripts } from "./team-api/route-routine-check-scripts";
 import { routeRoutineEndTimes } from "./team-api/route-routine-end-times";
 import { routeRoutineFlows } from "./team-api/route-routine-flows";
+import { routeRoutineModels } from "./team-api/route-routine-models";
 import { routeRoutinePauseReasons } from "./team-api/route-routine-pause-reasons";
 import { routeRoutineResults } from "./team-api/route-routine-results";
 import { routeRoutineRunCommand } from "./team-api/route-routine-run-command";
@@ -865,6 +881,7 @@ import {
   teamSyncLogs,
   teamSyncPageMetas,
 } from "./team-api/sync-logs";
+import { ThreadConversationChanges, type ThreadConversationUpdate } from "./team-api/thread-conversation-changes";
 import { TEAM_API_WEBSOCKET_COMPRESSION, UNCOMPRESSED_EVENT_SEND } from "./team-api/websocket-compression";
 import { WorkflowPresenceRelay, type WorkflowPresenceSeat } from "./team-api/workflow-presence-relay";
 import { visibleWorkflowIds, workflowVisibleTo } from "./team-api/workflow-visibility";
@@ -919,6 +936,7 @@ interface EventClientState {
   chatColorsSent: string | null;
   heldStates: Map<AgentEvent["type"], string>;
   drainPending: boolean;
+  threadConversations: ThreadConversationChanges;
 }
 
 type ConversationEventAudience = "all" | "modern" | "legacy";
@@ -1984,6 +2002,10 @@ export class TeamApiServer {
         "handled"
       )
         return;
+      if (
+        (await routeRoutineModels(context, this.#options.agents, this.#options.routineRunPlaces, hidden)) === "handled"
+      )
+        return;
       if ((await routeRoutinesOnce(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
         return;
       if ((await routeRoutineCalendar(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
@@ -2082,6 +2104,7 @@ export class TeamApiServer {
       if ((await routeAgentThreadBranches(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentThreadPages(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentArchivedThreads(context, this.#options.agentTasks, hidden)) === "handled") return;
+      if ((await routeAgentThreadsArchive(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeSkillsAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeSkillLibrary(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeGithubSkills(context, this.#options.admin)) === "handled") return;
@@ -2104,10 +2127,12 @@ export class TeamApiServer {
       if ((await routeHostRestart(context, this.#options.admin)) === "handled") return;
       if ((await routeHostPersonality(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSharedInstructions(context, this.#options.admin)) === "handled") return;
+      if ((await routeHostRemoteControlPolicy(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
       if ((await routeLocalServers(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentMemoryLimit(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentSkillLimit(context, this.#options.admin)) === "handled") return;
+      if ((await routeNewAgentSkills(context, this.#options.admin)) === "handled") return;
       if ((await routeRetention(context, this.#options.admin)) === "handled") return;
       if ((await routeMemoryReview(context, this.#options.admin)) === "handled") return;
       if ((await routeSkillLearning(context, this.#options.admin)) === "handled") return;
@@ -2813,7 +2838,9 @@ export class TeamApiServer {
       let outgoing: string;
       let outgoingBytes: number;
       let optional: OptionalTeamEvent | null;
+      let threadUpdate: ThreadConversationUpdate | null = null;
       try {
+        if (event.type === "agent-task-conversation") threadUpdate = this.#threadConversationUpdate(connection, event);
         optional =
           event.type === "turn-completed" && event.quiet && connection.capabilities.has(QUIET_TURN_CAPABILITY)
             ? {
@@ -2837,10 +2864,10 @@ export class TeamApiServer {
                 })
               : optionalTeamEvent(
                   event.type === "agent-task-conversation"
-                    ? {
+                    ? (threadUpdate?.change ?? {
                         ...event,
                         snapshot: conversationSnapshotForCapabilities(event.snapshot, connection.capabilities),
-                      }
+                      })
                     : event.type === "agent-tasks-changed"
                       ? {
                           ...event,
@@ -2861,6 +2888,7 @@ export class TeamApiServer {
                 );
       } catch (error) {
         (this.#options.logger ?? logger).warn("Team API event could not be encoded:", toLogValue(error));
+        connection.threadConversations.clear();
         continue;
       }
       if (event.type === "thread-turn-completed") {
@@ -2950,7 +2978,12 @@ export class TeamApiServer {
                     : noticeTurnsForPeer(optional, connection.capabilities),
         );
         if (event.type === "agent-task-conversation")
-          outgoing = this.#withMessageExtensions(outgoing, event, connection.capabilities, JSON_LIMIT);
+          outgoing = this.#withMessageExtensions(
+            outgoing,
+            threadUpdate?.change ?? event,
+            connection.capabilities,
+            JSON_LIMIT,
+          );
         else if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           outgoing = withAttachmentDimensions(
             outgoing,
@@ -3021,6 +3054,7 @@ export class TeamApiServer {
       }
       this.#sendHeldStates(client, connection);
       client.send(outgoing, UNCOMPRESSED_EVENT_SEND);
+      threadUpdate?.sent();
       perfCount(`teamapi.send ${event.type}`);
       perfCount("teamapi.sendBytes", outgoing.length);
       if (event.type !== "turn-completed" || !supportsRuntimeSnapshots || connection.includeConversationEvents) {
@@ -3309,6 +3343,7 @@ export class TeamApiServer {
       chatColorsSent: null,
       heldStates: new Map(),
       drainPending: false,
+      threadConversations: new ThreadConversationChanges(),
     };
     if (connection.capabilitiesDeclared && this.#refusesLargeAgentLists(connection.capabilities)) {
       client.close(1008, LARGE_AGENT_LISTS_CLOSE_REASON);
@@ -3423,6 +3458,7 @@ export class TeamApiServer {
             if (!remoteChatContentWasSent) this.#sendRemoteChatContent(client, connection);
           }
           connection.includeConversationEvents = event.includeConversations;
+          connection.threadConversations.clear();
           return;
         }
         if (event.type === "team-direct-typing") {
@@ -4163,6 +4199,20 @@ export class TeamApiServer {
       : support;
   }
 
+  #threadConversationUpdate(
+    { capabilities, threadConversations }: EventClientState,
+    event: Extract<AgentEvent, { type: "agent-task-conversation" }>,
+  ): ThreadConversationUpdate | null {
+    if (!capabilities.has(AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY)) return null;
+    return threadConversations.update(
+      { ...event, snapshot: conversationSnapshotForCapabilities(event.snapshot, capabilities) },
+      capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)
+        ? (messages) =>
+            addAttachmentDimensions(messages, messages, this.#attachmentSizes, this.#thumbhashesFor(capabilities))
+        : null,
+    );
+  }
+
   #thumbhashesFor(capabilities: ReadonlySet<string>): AttachmentThumbhashLookup | undefined {
     return capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY) ? this.#attachmentThumbhashes : undefined;
   }
@@ -4199,10 +4249,13 @@ export class TeamApiServer {
         if (
           capability === LIVE_VOICE_CAPABILITY ||
           capability === LIVE_VOICE_MODEL_CAPABILITY ||
+          capability === LIVE_VOICE_LANGUAGES_CAPABILITY ||
           capability === VOICE_AGENT_PREPARE_CAPABILITY
         )
           return this.#options.liveVoice !== undefined;
         if (capability === GEMINI_LIVE_VOICE_CAPABILITY) return this.#options.geminiLive !== undefined;
+        if (capability === LIVE_VOICE_THREADS_CAPABILITY)
+          return this.#options.liveVoice !== undefined || this.#options.geminiLive !== undefined;
         if (capability === VOICE_TRANSCRIPTION_CAPABILITY) return this.#options.voiceTranscription !== undefined;
         if (capability === CLIENT_BROWSER_CAPABILITY) return this.#options.clientBrowser !== undefined;
         if (capability === CLIENT_COMPUTER_CAPABILITY || capability === CLIENT_COMPUTER_USE_CAPABILITY)
@@ -4319,6 +4372,7 @@ export class TeamApiServer {
         if (capability === AGENT_THREAD_QUEUE_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_REQUESTS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_TASK_STEPS_CAPABILITY) return this.#options.agentTasks !== undefined;
+        if (capability === AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_ACTIVE_QUEUES_CAPABILITY) return true;
         if (capability === STUDIO_HISTORY_CAPABILITY)
@@ -4336,6 +4390,7 @@ export class TeamApiServer {
         if (capability === AGENT_THREAD_BRANCHES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_PAGES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_ARCHIVED_THREADS_CAPABILITY) return this.#options.agentTasks !== undefined;
+        if (capability === AGENT_THREADS_ARCHIVE_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_HOST_SETTINGS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODELS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
@@ -4407,7 +4462,8 @@ export class TeamApiServer {
         if (capability === HOST_APPEARANCE_CAPABILITY) return this.#options.admin?.identity !== undefined;
         if (capability === HOST_RELEASE_CAPABILITY) return this.#options.admin?.release !== undefined;
         if (capability === HOST_TIMEZONE_CAPABILITY) return this.#options.admin?.timezone !== undefined;
-        if (capability === HOST_VOICE_MODEL_CAPABILITY) return this.#options.admin?.voiceModel !== undefined;
+        if (capability === HOST_VOICE_MODEL_CAPABILITY || capability === HOST_VOICE_LANGUAGE_CAPABILITY)
+          return this.#options.admin?.voiceModel !== undefined;
         if (capability === HOST_SIGNAL_HOME_CAPABILITY) return this.#options.admin?.signalHome !== undefined;
         if (capability === HOST_TURN_LIMITS_CAPABILITY || capability === HOST_TURN_LIMITS_EVENTS_CAPABILITY)
           return this.#options.admin?.turnLimits !== undefined;
@@ -4417,10 +4473,14 @@ export class TeamApiServer {
         if (capability === HOST_PERSONALITY_CAPABILITY) return this.#options.admin?.personality !== undefined;
         if (capability === HOST_SHARED_INSTRUCTIONS_CAPABILITY)
           return this.#options.admin?.sharedInstructions !== undefined;
+        if (capability === HOST_REMOTE_CONTROL_POLICY_CAPABILITY)
+          return this.#options.admin?.remoteControlPolicy !== undefined;
         if (capability === HOST_KEY_ROTATION_CAPABILITY) return this.#options.admin?.hostKey !== undefined;
         if (capability === LOCAL_SERVERS_CAPABILITY) return this.#options.admin?.localServers !== undefined;
         if (capability === AGENT_MEMORY_LIMIT_CAPABILITY) return this.#options.admin?.memoryLimit !== undefined;
         if (capability === AGENT_SKILL_LIMIT_CAPABILITY) return this.#options.admin?.skillLimit !== undefined;
+        if (capability === NEW_AGENT_SKILLS_CAPABILITY)
+          return this.#options.admin?.skills?.newAgentSkills !== undefined;
         if (capability === RETENTION_CAPABILITY) return this.#options.admin?.retention !== undefined;
         if (capability === MEMORY_REVIEW_CAPABILITY) return this.#options.admin?.memoryReview !== undefined;
         if (capability === SKILL_LEARNING_CAPABILITY) return this.#options.admin?.skillLearning !== undefined;
@@ -4467,6 +4527,7 @@ export class TeamApiServer {
         if (capability === ROUTINE_PAUSE_REASONS_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
         if (capability === ROUTINE_CHECK_SCRIPTS_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
         if (capability === ROUTINE_END_TIMES_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
+        if (capability === ROUTINE_MODELS_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
         if (capability === WEBHOOK_TESTS_CAPABILITY) return this.#options.events !== undefined;
         if (capability === WEBHOOK_SENDER_SECRET_CAPABILITY) return this.#options.events !== undefined;
         if (capability === WEBHOOK_AGENT_SECRET_CAPABILITY) return this.#options.events !== undefined;
@@ -4884,7 +4945,12 @@ function isLegacyConversationClient(connection: EventClientState): boolean {
 }
 
 function optionalEventAgentId(event: OptionalTeamEvent): string | null {
-  if (event.type === "agent-tasks-changed" || event.type === "agent-task-conversation") return event.snapshot.agentId;
+  if (
+    event.type === "agent-tasks-changed" ||
+    event.type === "agent-task-conversation" ||
+    event.type === "agent-task-conversation-change"
+  )
+    return event.snapshot.agentId;
   if (event.type === "agent-thread-requests-changed") return event.requests.agentId;
   if (event.type === "workflows-changed") return null;
   return "agentId" in event ? event.agentId : null;

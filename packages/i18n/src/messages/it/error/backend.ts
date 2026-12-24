@@ -158,6 +158,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Interrotta. Continua o riassegna questa attività.",
   "error.backend.channelSteerUnconfirmed":
     "L’agente non ha confermato di aver ricevuto il tuo nuovo messaggio. Controlla la sua ultima risposta, poi continua o riassegna questa attività.",
+  "error.backend.channelTaskUnconfirmed":
+    "L'esecuzione precedente non ha un risultato confermato. Controlla il suo lavoro prima di riprendere.",
   "error.backend.channelRoutingUnreadable":
     "Il responsabile non ha potuto instradare questo messaggio. Riassegnalo a un membro.",
   "error.backend.channelRoutingFailed": "L'instradamento non è riuscito. Scegli un membro o riprova.",
@@ -426,6 +428,8 @@ export const messages = {
     "Questo server accetta l’accesso solo su {url}. Cambia l’URL con questo indirizzo, poi accedi di nuovo.",
   "error.backend.mcpSignInCancelled": "L’accesso è stato annullato.",
   "error.backend.mcpSignInTimedOut": "L’accesso non è stato completato nel browser.",
+  "error.backend.mcpSignInReturnTaken":
+    "Un altro programma su questo computer blocca il ritorno dalla pagina di accesso. Chiudi le altre copie di OpenBot, riavvia OpenBot, poi accedi di nuovo. Puoi anche accedere dall’app OpenBot per telefono o da openbot.run/app.",
   "error.backend.mcpSignInRefused": "La pagina di accesso ha rifiutato l'accesso. Accedi di nuovo.",
   "error.backend.mcpSignInResponseTimedOut": "La risposta dell’accesso non è arrivata in tempo.",
   "error.backend.mcpSignInMetadataUnreadable":

@@ -322,6 +322,16 @@ export const messages = defineMessages("error.provider", {
     "The model provider's plan accepts only {limit} tokens per minute. This message needs {requested} tokens, because it also contains the agent's instructions and tools. Waiting or a shorter message does not help. Choose another model, or a larger plan in the provider account.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minute. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+    other:
+      "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minutes. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} hour. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+    other:
+      "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} hours. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  },
   "error.provider.opencodeProviderFailed":
     "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -365,6 +375,8 @@ export const messages = defineMessages("error.provider", {
     "This provider needs IPv6, and IPv6 is off on this computer. Turn on IPv6, then try again. On WSL, remove ipv6.disable=1 from .wslconfig and run wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Windows security settings, such as Smart App Control, stopped this provider from starting. Use a different provider.",
+  "error.provider.windowsBlockedStart":
+    "Windows or a security program on the computer that runs OpenBot may have stopped {provider} from starting, for example Smart App Control or an antivirus program. Try again. If it fails again, use a different provider.",
   "error.provider.windowsBlockedUpdate":
     "Windows or a security program on this computer, such as Smart App Control or an antivirus program, blocked a file of the new {provider} version. OpenBot keeps using the current version.",
   "error.provider.opencodeDatabaseNewer":
@@ -649,6 +661,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSignInFailedReason": "The sign-in did not complete: {reason}",
   "error.provider.acpSignInNetwork":
     "The sign-in could not reach the provider's server. Check the network connection and the DNS settings of the computer that runs OpenBot, then try again.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor could not open the sign-in page in your browser. Choose Log in with code to open the page from OpenBot, or connect with a Cursor API key.",
+  "error.provider.cursorSignInUnfinished":
+    "The Cursor sign-in did not finish. Try again. If it fails again, make sure that a VPN or an antivirus program does not block Cursor on this computer.",
   "error.provider.acpSignOutFailed": "The sign-out did not complete.",
   "error.provider.acpSignOutFailedReason": "The sign-out did not complete: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -713,6 +729,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.customAgentCheckStopped": "The agent stopped before it answered.",
   "error.provider.customAgentProtocolVersion": "The agent uses ACP version {version}. OpenBot uses version 1.",
   "error.provider.customAgentCheckFailed": "The agent did not answer as an ACP agent.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} did not accept the session request from OpenBot. Update {agent}, or change its command in Custom agents.",
   "error.provider.customAgentRemoveBusy":
     "Wait for the active turn and queue to finish before you remove this custom agent.",
   "error.provider.customAgentNone": "No custom agent is saved.",
@@ -819,6 +837,8 @@ export const messages = defineMessages("error.provider", {
     "OpenBot could not connect to the model provider. Check the network connection of the computer that runs OpenBot, then try again.\n{detail}",
   "error.provider.piToolInvalid": "The tool returned an invalid result.",
   "error.provider.piSignIn": "Use /login in Pi on the host computer. Close Pi when sign-in is complete.",
+  "error.provider.piSetup":
+    "Pi has no model yet. Open Providers (Server settings > Providers on a server), open “Custom provider”, click “Add” and set “Runs on” to Pi. On a server, an owner or admin does this in the desktop or web app. You can also use /login in Pi on the host computer. Close Pi when sign-in is complete.",
   "error.provider.museBusy": "Muse Code session is busy.",
   "error.provider.museStopped": "Muse Code client is not running.",
   "error.provider.museUnexpectedProvider": "Muse Code returned an unexpected model provider.",

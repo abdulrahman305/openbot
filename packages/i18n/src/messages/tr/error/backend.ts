@@ -155,6 +155,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Durduruldu. Bu göreve devam edin veya yeniden atayın.",
   "error.backend.channelSteerUnconfirmed":
     "Ajan yeni mesajını aldığını onaylamadı. Son yanıtını kontrol et, sonra bu göreve devam et veya görevi yeniden ata.",
+  "error.backend.channelTaskUnconfirmed":
+    "Önceki çalıştırmanın onaylanmış bir sonucu yok. Devam etmeden önce yaptığı işi kontrol edin.",
   "error.backend.channelRoutingUnreadable": "Lider bu mesajı yönlendiremedi. Bir üyeye yeniden atayın.",
   "error.backend.channelRoutingFailed": "Yönlendirme başarısız oldu. Bir üye seçin veya tekrar deneyin.",
   "error.backend.channelLeadTimedOut": "Kanal lideri zamanında yanıt vermedi. Bir üye seçin veya tekrar deneyin.",
@@ -404,6 +406,8 @@ export const messages = {
     "Bu sunucu yalnızca {url} adresinde oturum açar. URL'yi bu adresle değiştirin, sonra yeniden oturum açın.",
   "error.backend.mcpSignInCancelled": "Oturum açma iptal edildi.",
   "error.backend.mcpSignInTimedOut": "Oturum açma tarayıcıda tamamlanmadı.",
+  "error.backend.mcpSignInReturnTaken":
+    "Bu bilgisayardaki başka bir program oturum açma sayfasından dönüşü engelliyor. Diğer OpenBot kopyalarını kapatın, OpenBot’u yeniden başlatın, sonra yeniden oturum açın. OpenBot telefon uygulamasından veya openbot.run/app adresinden de oturum açabilirsiniz.",
   "error.backend.mcpSignInRefused": "Oturum açma sayfası erişimi reddetti. Yeniden oturum açın.",
   "error.backend.mcpSignInResponseTimedOut": "Oturum açma yanıtı zamanında gelmedi.",
   "error.backend.mcpSignInMetadataUnreadable":

@@ -115,6 +115,7 @@ import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-r
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
+import { HOST_VOICE_LANGUAGE_ROUTES } from "@openbot/contracts/team-protocol/host-voice-language-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -202,6 +203,7 @@ import {
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostRemoteControlPolicy,
   getHostRetention,
   getHostSharedInstructions,
   getHostSkillLearning,
@@ -233,6 +235,7 @@ import {
   setHostPromptSuggestions,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
+  setHostRemoteControlPolicy,
   setHostRetention,
   setHostSharedInstructions,
   setHostSkillLearning,
@@ -460,6 +463,7 @@ import { createHostedUpsellOffline, HostedServerUpsell } from "../servers/hosted
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { type HostMediaApprovalCreditsCalls, saveMediaApprovalCredits } from "../servers/media-approval-credits-store";
 import { OwnerTransferPrompt } from "../servers/OwnerTransferPrompt";
+import type { RemoteControlPolicyCalls } from "../servers/RemoteControlPolicySection";
 import { createRemoteChatContent, RemoteChatContentProvider } from "../servers/remote-chat-content";
 import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
@@ -2412,6 +2416,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       hostRequest(serverId)("POST", HOST_VOICE_MODEL_ROUTES.settings, decodeHostVoiceModel, {}),
     changeVoiceModel: async ({ action, modelId }, serverId) =>
       hostRequest(serverId)("POST", HOST_VOICE_MODEL_ROUTES.change, decodeHostVoiceModel, { action, modelId }),
+    setVoiceLanguage: async ({ language }, serverId) =>
+      hostRequest(serverId)("POST", HOST_VOICE_LANGUAGE_ROUTES.update, decodeHostVoiceModel, { language }),
   };
   const geminiLiveKeyCalls: GeminiLiveKeyCalls = {
     getGeminiLiveStatus: async (serverId) =>
@@ -2448,6 +2454,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setPersonality: async (personality, serverId) =>
       runTeamEffect(
         setHostPersonality(hostRequest(serverId), personality).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const remoteControlPolicyCalls: RemoteControlPolicyCalls = {
+    getRemoteControlPolicy: async (serverId) =>
+      runTeamEffect(getHostRemoteControlPolicy(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setRemoteControlPolicy: async (policy, serverId) =>
+      runTeamEffect(
+        setHostRemoteControlPolicy(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
   const hostSharedInstructionsCalls: HostSharedInstructionsCalls = {
@@ -2976,6 +2990,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           controller.setConversationErrors,
           controller.setConversationErrorRuns,
         );
+        return;
+      }
+      if (event.type === "runtime-snapshot") {
+        if (serverId)
+          errorBanners.clearAfterCompaction(
+            event.snapshot,
+            (agentId) => composerDraftKey({ agentId, serverId }),
+            controller.setConversationErrors,
+            controller.setConversationErrorRuns,
+          );
         return;
       }
       if (event.type === "model-switch-error") {
@@ -4576,6 +4600,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 server={server()}
                                 levels={hostAgentLevels}
                                 agentName={dashboardAgentName}
+                                chatLinkAgent={(link) =>
+                                  link.serverId === serverId
+                                    ? workspace.profiles().find((agent) => agent.id === link.agentId)
+                                    : undefined
+                                }
                                 onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
                                 onOpenLink={(url) => void openWebLink(url)}
                                 pagesEnabled={dashboardPagesAllowed()}
@@ -5078,6 +5107,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         onSectionChange={setServerSettingsShownSection}
                         platform="darwin"
                         remoteDesktopSupported={false}
+                        remoteControlPolicyCalls={remoteControlPolicyCalls}
                         server={target()}
                         hostStatus={null}
                         members={serverSettings.state.members}

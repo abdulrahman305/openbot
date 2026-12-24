@@ -160,6 +160,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Dihentikan. Lanjutkan tugas ini atau alihkan ke anggota lain.",
   "error.backend.channelSteerUnconfirmed":
     "Agen belum mengonfirmasi penerimaan pesan baru Anda. Periksa balasan terakhirnya, lalu lanjutkan tugas ini atau alihkan ke anggota lain.",
+  "error.backend.channelTaskUnconfirmed":
+    "Giliran sebelumnya tidak memiliki hasil yang dikonfirmasi. Periksa hasil kerjanya sebelum Anda melanjutkan.",
   "error.backend.channelRoutingUnreadable": "Pemimpin gagal meneruskan pesan ini. Alihkan ke salah satu anggota.",
   "error.backend.channelRoutingFailed": "Perutean gagal. Pilih anggota atau coba lagi.",
   "error.backend.channelLeadTimedOut": "Pemimpin saluran tidak merespons tepat waktu. Pilih anggota atau coba lagi.",
@@ -416,6 +418,8 @@ export const messages = {
     "Server ini hanya menerima proses masuk di {url}. Ubah URL ke alamat ini, lalu masuk lagi.",
   "error.backend.mcpSignInCancelled": "Proses masuk dibatalkan.",
   "error.backend.mcpSignInTimedOut": "Proses masuk di browser belum selesai.",
+  "error.backend.mcpSignInReturnTaken":
+    "Program lain di komputer ini memblokir jalan kembali dari halaman masuk. Tutup salinan OpenBot lainnya, mulai ulang OpenBot, lalu masuk lagi. Anda juga dapat masuk dari aplikasi ponsel OpenBot atau openbot.run/app.",
   "error.backend.mcpSignInRefused": "Halaman masuk menolak akses. Masuk lagi.",
   "error.backend.mcpSignInResponseTimedOut": "Respons masuk tidak tiba tepat waktu.",
   "error.backend.mcpSignInMetadataUnreadable":

@@ -349,6 +349,16 @@ export const messages = {
   "mobile.server.threads.actions": "Threadacties",
   "mobile.server.threads.stop": "Thread stoppen",
   "mobile.server.threads.close": "Archiveren",
+  "mobile.server.threads.archiveFinished.title": "Voltooide threads archiveren",
+  "mobile.server.threads.archiveFinished.day": "Ouder dan 1 dag",
+  "mobile.server.threads.archiveFinished.threeDays": "Ouder dan 3 dagen",
+  "mobile.server.threads.archiveFinished.week": "Ouder dan 1 week",
+  "mobile.server.threads.archiveFinished.all": "Alle voltooide",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "{count} thread gearchiveerd",
+    other: "{count} threads gearchiveerd",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Ongedaan maken",
   "mobile.server.threads.reopen": "Herstellen",
   "mobile.server.threads.queued": "Berichten die in deze thread wachten",
   "mobile.server.threads.failedTitle": "De thread is mislukt",
@@ -608,6 +618,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agents op deze server gebruiken dit model om het geluid van video’s zonder ondertiteling uit te schrijven.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "De taal die je spreekt. Dit model kent alleen deze talen en herkent de taal niet zelf.",
+  "mobile.server.settings.voiceLanguageAutomatic": "De taal die je spreekt. Automatisch herkent hem uit de opname.",
   "mobile.server.settings.voiceModelLoading": "Spraakherkenning laden…",
   "mobile.server.settings.voiceModelLoadFailed": "Kan het spraakherkenningsmodel van de server niet laden.",
   "mobile.server.settings.voiceModelSaveFailed": "Kan het spraakherkenningsmodel niet wijzigen. Probeer het opnieuw.",

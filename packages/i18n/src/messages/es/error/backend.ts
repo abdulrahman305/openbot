@@ -160,6 +160,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Detenida. Continúa o reasigna esta tarea.",
   "error.backend.channelSteerUnconfirmed":
     "El agente no confirmó que recibió tu nuevo mensaje. Revisa su última respuesta y luego continúa o reasigna esta tarea.",
+  "error.backend.channelTaskUnconfirmed":
+    "La ejecución anterior no tiene un resultado confirmado. Revisa su trabajo antes de continuar.",
   "error.backend.channelRoutingUnreadable": "El líder no pudo dirigir este mensaje. Reasígnalo a un miembro.",
   "error.backend.channelRoutingFailed": "La asignación falló. Elige un miembro o inténtalo de nuevo.",
   "error.backend.channelLeadTimedOut":
@@ -427,6 +429,8 @@ export const messages = {
     "Este servidor solo inicia sesión en {url}. Cambia la URL a esta dirección y vuelve a iniciar sesión.",
   "error.backend.mcpSignInCancelled": "Se canceló el inicio de sesión.",
   "error.backend.mcpSignInTimedOut": "El inicio de sesión no se completó en el navegador.",
+  "error.backend.mcpSignInReturnTaken":
+    "Otro programa de este ordenador bloquea la vuelta desde la página de inicio de sesión. Cierra las demás copias de OpenBot, reinicia OpenBot y vuelve a iniciar sesión. También puedes iniciar sesión desde la app móvil de OpenBot o desde openbot.run/app.",
   "error.backend.mcpSignInRefused": "La página de inicio de sesión rechazó el acceso. Inicia sesión de nuevo.",
   "error.backend.mcpSignInResponseTimedOut": "La respuesta del inicio de sesión no llegó a tiempo.",
   "error.backend.mcpSignInMetadataUnreadable":

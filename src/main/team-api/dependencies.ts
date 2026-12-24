@@ -12,6 +12,8 @@ import type {
   NotificationException,
   NotificationRules,
   RemoteControlAccess,
+  RemoteControlPolicy,
+  RemoteControlPolicySettings,
   RemoveNotificationExceptionInput,
   RoutineResultConnectionOption,
   RoutineResultDestination,
@@ -174,7 +176,9 @@ type TeamApiAgentMethods = Pick<
   | "archiveMemory"
   | "restoreMemory"
   | "listRoutines"
+  | "listRoutineModels"
   | "mainChatRoutineIds"
+  | "setRoutineModel"
   | "createRoutine"
   | "updateRoutine"
   | "deleteRoutine"
@@ -473,6 +477,7 @@ export type TeamApiAgentTasks = Pick<
   | "stopTask"
   | "stopRoutineRun"
   | "closeTask"
+  | "archiveTasks"
   | "reopenTask"
   | "renameTask"
   | "deleteTask"
@@ -592,6 +597,8 @@ export interface TeamApiAdmin {
   >;
   skills?: Pick<
     SkillMarketplaceService,
+    | "newAgentSkills"
+    | "setNewAgentSkill"
     | "listInstalled"
     | "install"
     | "uninstall"
@@ -620,12 +627,16 @@ export interface TeamApiAdmin {
   restart?: { request(memberId: string): void };
   ownerTransfer?: true;
   timezone?: Pick<ServerTimezonePreferenceStore, "get" | "set">;
-  voiceModel?: Pick<HostVoiceModelService, "snapshot" | "change">;
+  voiceModel?: Pick<HostVoiceModelService, "snapshot" | "change" | "setLanguage">;
   signalHome?: Pick<HostSignalHomeService, "snapshot" | "set">;
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   sharedInstructions?: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
+  remoteControlPolicy?: {
+    get(): RemoteControlPolicySettings;
+    set(policy: RemoteControlPolicy): Effect.Effect<RemoteControlPolicySettings, RemoteWorkflowError>;
+  };
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
     list(): Effect.Effect<TeamApiLocalServerList, RemoteWorkflowError>;

@@ -368,6 +368,17 @@ export const messages = {
   "mobile.server.threads.actions": "פעולות שרשור",
   "mobile.server.threads.stop": "עצירת השרשור",
   "mobile.server.threads.close": "העברה לארכיון",
+  "mobile.server.threads.archiveFinished.title": "העברת שרשורים שהסתיימו לארכיון",
+  "mobile.server.threads.archiveFinished.day": "ישנים מיום אחד",
+  "mobile.server.threads.archiveFinished.threeDays": "ישנים מ-3 ימים",
+  "mobile.server.threads.archiveFinished.week": "ישנים משבוע אחד",
+  "mobile.server.threads.archiveFinished.all": "כל אלה שהסתיימו",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "שרשור אחד הועבר לארכיון",
+    two: "שני שרשורים הועברו לארכיון",
+    other: "{count} שרשורים הועברו לארכיון",
+  },
+  "mobile.server.threads.archiveFinished.undo": "ביטול",
   "mobile.server.threads.reopen": "שחזור",
   "mobile.server.threads.queued": "הודעות שממתינות בשרשור הזה",
   "mobile.server.threads.failedTitle": "השרשור נכשל",
@@ -621,6 +632,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "סאו פאולו",
   "mobile.server.settings.voiceModelDescription":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "השפה שבה מדברים. המודל הזה מכיר רק את השפות האלה ואינו מזהה את השפה בעצמו.",
+  "mobile.server.settings.voiceLanguageAutomatic": "השפה שבה מדברים. אוטומטי מזהה אותה מההקלטה.",
   "mobile.server.settings.voiceModelLoading": "טוען את זיהוי הדיבור…",
   "mobile.server.settings.voiceModelLoadFailed": "לא ניתן לטעון את מודל זיהוי הדיבור של השרת.",
   "mobile.server.settings.voiceModelSaveFailed": "לא ניתן לשנות את מודל זיהוי הדיבור. יש לנסות שוב.",

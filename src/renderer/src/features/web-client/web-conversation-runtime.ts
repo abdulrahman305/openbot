@@ -13,6 +13,7 @@ import {
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
   type TestRoutineInput,
+  withoutGitHubPages,
 } from "@openbot/contracts/ipc";
 import {
   AGENT_EMAIL_SEND_CAPABILITY,
@@ -34,10 +35,16 @@ import {
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
-import { LIVE_VOICE_CAPABILITY, LIVE_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
+import {
+  LIVE_VOICE_CAPABILITY,
+  LIVE_VOICE_LANGUAGES_CAPABILITY,
+  LIVE_VOICE_MODEL_CAPABILITY,
+  LIVE_VOICE_THREADS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/live-voice-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_END_TIMES_CAPABILITY } from "@openbot/contracts/team-protocol/routine-end-times-v1";
+import { ROUTINE_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-models-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -66,6 +73,8 @@ import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webh
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
+  getHostMcpAccess,
+  githubConnectorRequest,
   installAgentSkill,
   listAgentSkills,
   listMcpServers,
@@ -102,6 +111,7 @@ import {
   webAgentMemoriesApi,
   webAgentMemoryLimit,
   webAgentSkillLimit,
+  webRoutineModelsCalls,
   webRoutineResultsCalls,
 } from "./web-agent-settings";
 import { createWebAttachmentMedia, type WebAttachmentMedia } from "./web-attachment-media";
@@ -430,6 +440,7 @@ export function createWebConversationRuntime(
   const agentFolders = adminRequest ? webAgentFoldersApi(adminRequest) : undefined;
   const agentInstructions = adminRequest ? webAgentInstructionsApi(adminRequest) : undefined;
   const routineResults = adminRequest ? webRoutineResultsCalls(adminRequest) : undefined;
+  const routineModels = adminRequest ? webRoutineModelsCalls(adminRequest) : undefined;
   const agentMemoryLimit = adminRequest ? webAgentMemoryLimit(adminRequest) : undefined;
   const administers = (capability: string) => canAdminister?.(capability) === true;
   let nearWallet: NearWalletDesktopApi | undefined;
@@ -485,6 +496,10 @@ export function createWebConversationRuntime(
             testMcpServer: async (input, serverId) => {
               if (serverId !== hostId()) throw new Error(currentText().t("webClient.error.hostChanged"));
               return runTeamEffect(testMcpServer(adminRequest(), input).pipe(Effect.mapError((error) => error.cause)));
+            },
+            getMcpAccess: async (serverId) => {
+              if (serverId !== hostId()) throw new Error(currentText().t("webClient.error.hostChanged"));
+              return runTeamEffect(getHostMcpAccess(adminRequest()).pipe(Effect.mapError((error) => error.cause)));
             },
           }
         : {}),
@@ -542,6 +557,18 @@ export function createWebConversationRuntime(
         : unavailable,
       setMessageReaction: (input) => remote.react(input),
     },
+    githubConnector: adminRequest
+      ? {
+          hostStatus: async (serverId) => {
+            if (serverId !== hostId()) throw new Error(currentText().t("webClient.error.hostChanged"));
+            return withoutGitHubPages(
+              await runTeamEffect(
+                githubConnectorRequest(adminRequest(), "githubStatus").pipe(Effect.mapError((error) => error.cause)),
+              ),
+            );
+          },
+        }
+      : undefined,
     browser: {
       capturePreview: remote.browserPreview ?? unavailable,
       closePictureInPicture: async () => {},
@@ -591,14 +618,20 @@ export function createWebConversationRuntime(
     get liveVoice() {
       if (!adminRequest || !onHostEvent || hasCapability?.(LIVE_VOICE_CAPABILITY) !== true || !webLiveVoice())
         return undefined;
-      return webLiveVoicePort(adminRequest, onHostEvent, () =>
-        hasCapability(LIVE_VOICE_MODEL_CAPABILITY) ? webLiveModel() : null,
+      return webLiveVoicePort(
+        adminRequest,
+        onHostEvent,
+        () => (hasCapability(LIVE_VOICE_MODEL_CAPABILITY) ? webLiveModel() : null),
+        () => hasCapability(LIVE_VOICE_LANGUAGES_CAPABILITY),
       );
     },
     get geminiLive() {
       if (!adminRequest || !onHostEvent || hasCapability?.(GEMINI_LIVE_VOICE_CAPABILITY) !== true || !webGeminiLive())
         return undefined;
       return webGeminiLivePort(adminRequest, onHostEvent);
+    },
+    get liveVoiceThreads() {
+      return hasCapability?.(LIVE_VOICE_THREADS_CAPABILITY) === true;
     },
     get skillCatalog() {
       return skillCatalog?.();
@@ -659,6 +692,9 @@ export function createWebConversationRuntime(
     },
     get routineResultCalls() {
       return administers(ROUTINE_RESULTS_CAPABILITY) ? routineResults : undefined;
+    },
+    get routineModelCalls() {
+      return hasCapability?.(ROUTINE_MODELS_CAPABILITY) === true ? routineModels : undefined;
     },
     get routineRunCommand() {
       if (!adminRequest || !administers(ROUTINE_RUN_COMMAND_CAPABILITY)) return undefined;
