@@ -40,7 +40,7 @@ export interface GenieXLocalModel {
   readonly inputs?: readonly ("image" | "pdf")[];
 }
 
-export type GenieXDevice = "cpu" | "gpu" | "npu";
+type GenieXDevice = "cpu" | "gpu" | "npu";
 
 export interface GenieXComputeLane {
   readonly id: string;
@@ -192,7 +192,7 @@ function contextWindowFor(name: string, runtime: string): number {
   return usableHint ?? DEFAULT_QAIRT_CONTEXT;
 }
 
-export const readGenieXModels = Effect.fn("GenieXLocal.list")(function* (
+const readGenieXModels = Effect.fn("GenieXLocal.list")(function* (
   executable: string,
 ): Effect.fn.Return<readonly GenieXLocalModel[], GenieXListFailed> {
   const stdout = yield* Effect.tryPromise({
@@ -266,7 +266,7 @@ export function geniexHostInfo(): GenieXHostInfo {
   };
 }
 
-export function geniexHasQualcommAccelerators(host: GenieXHostInfo = geniexHostInfo()): boolean {
+function geniexHasQualcommAccelerators(host: GenieXHostInfo = geniexHostInfo()): boolean {
   if (/qualcomm|snapdragon|oryon|hexagon/i.test(host.cpuModel)) return true;
   return host.platform === "linux" && host.arch === "arm64" && existsSync("/dev/fastrpc-cdsp");
 }
