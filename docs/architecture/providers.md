@@ -380,8 +380,12 @@ Two deferred tools recover omitted text without model calls for search or summar
   A query can also match a progress note: text that the agent wrote to the user inside a turn, before
   its answer. The entry has a `progress` hint. Thinking, a streaming or empty note, and the notes of
   the turn that runs now stay out (`AgentHistoryQueries`, with the ID rules of
-  `conversation-narration.ts`). One call scans 200 messages and at most 1,000 progress notes between
-  them; `nextCursor` continues after either limit.
+  `conversation-narration.ts`). One call scans up to 2,000 messages, in slices of 200 messages and at
+  most 1,000 progress notes between them, and other work runs between two slices. It stops when it has
+  `limit` matches. A search of all chats shares the 2,000 messages, with at least 200 for each chat.
+  `searched` gives the number of messages read. `partlySearched` gives the `taskId` of each other listed
+  chat that has older messages or more matches, and `nextCursor` continues the current chat. A search with
+  no match that did not reach the start of each chat says that it is not finished.
 - `history_read` returns recent messages, a named message, or a page before a returned cursor or
   a returned `messageId` of the same conversation.
   A read of one visual reply by its `messageId` gives the page title and then the text of the page
@@ -1891,6 +1895,10 @@ CLI 1.5.18 refuses the browser sign-in with "No browser is available here" when 
 has no `DISPLAY` and no `WAYLAND_DISPLAY`, also when a browser is installed (#17940). Thus the local
 desktop on Linux also offers "Log in with code" for Gemini (`localCodeSignIn: "paste"`), and the
 code sign-in for an added account. While a browser sign-in runs, "Paste the address" replaces it.
+On macOS, the "Paste the address" dialog of the own Gemini sign-in has the action "Log in with code"
+(`codeSignInFromAddressPaste`, #17477). It ends the browser sign-in and starts the code sign-in in the
+same dialog. The Gemini row on a Mac has no code sign-in. `pasteCodeSignInSupported` stays Linux only,
+because the code sign-in of Claude needs the Linux `script` command.
 
 After the Google login, the CLI checks and sets up the account. CLI 1.6.1 sends the Google tab back to
 its local page without `useWebSocket=false`, so that tab is black, and OpenBot cannot change that
@@ -1900,10 +1908,20 @@ the CLI holds the `authenticate` answer for 300 s, then says only "Sign-in timed
 during a sign-in OpenBot reads the log files that this sign-in creates (`antigravitySignInRefusal`)
 and acts on the last `[auth-login] attempt=N done` line with `outcome=error`. `failure_kind` gives a
 refused (`ineligible`, `tos_violation`) or unverified account. For another failure, `error_stage` must be a step after the Google
-login (`token_exchange`, `load_code_assist`, `onboard_user` or `validate`); `error_kind=net_error`
-gives the network text. The CLI does not try such a step again. Back in the browser writes
+login (`token_exchange`, `user_status`, `load_code_assist`, `onboard_user` or `validate`); `error_kind=net_error`
+or `deadline_exceeded` (Google does not answer, seen with 1.5.32, 1.6.1 and 1.6.4) gives the network text. The CLI does not try such a step again. Back in the browser writes
 `outcome=canceled`, and Cancel at Google writes `error_stage=callback`: both keep the sign-in open,
 as does a line that OpenBot does not know. No log text reaches the user.
+
+CLI 1.5.4 writes no `[auth-login]` line. When Google does not answer its token request, it says only
+"Sign-in timed out", 30 to 60 s after the callback. It says the same after 300 s when the browser never
+comes back. So an answer more than 15 s before the end of the 300 s gives the network text, and a later
+one keeps the text of the CLI (#17477). A TLS timeout or a closed connection at
+`oauth2.googleapis.com/token` gives the network text too (`googleTokenRequestUnreachable`), also in the
+code sign-in, which sends the same request. When Google takes that request but never answers, the code
+sign-in of 1.5.4, 1.5.32 and 1.6.1 ends 120 s after the paste with only `couldn't log in: context deadline
+exceeded`; that line gives the network text too, but only after a paste. A wrong code keeps "The sign-in
+did not finish".
 
 The local Server settings > Providers screen offers Connect for both a managed runtime and an
 external runtime. Gemini has no device-code flow, so a remote host signs it in on a page in its
@@ -2549,6 +2567,10 @@ each session runs in a Hermes process of its own, as for Mistral. Hermes keeps i
 `state.db`, so an idle session closes with its process and loads again in a new one. A version that
 `isVersion` does not read keeps the shared process.
 Hermes reads only one project context file: `.hermes.md` or `HERMES.md` before `AGENTS.md`. It
+reads that file only when a session starts and keeps the text for the whole session. So OpenBot
+keeps a fingerprint of the agent's instruction file for each Hermes session in `provider-toolsets`,
+and starts a new session with the chat handoff when the text changed, but not during a running turn
+or while the session holds background work, whose answer a new session would lose. Hermes
 reads project skills only in a git root that `skills.trusted_project_dirs` names. A Hermes turn can
 stop sending updates while the agent compresses a long chat. The built-in and custom Hermes
 clients wait up to 12 minutes without activity before they stop the turn. Sign-in, session setup
