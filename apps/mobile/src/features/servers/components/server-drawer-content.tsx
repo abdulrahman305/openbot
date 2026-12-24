@@ -687,6 +687,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
               icon={Monitor}
               label={sourceText(QENEX_SEATS_TEXT.title)}
               href="/qenex-seats"
+              selected={selectedPage === "/qenex-seats"}
               width={rowWidth}
               onNavigate={onNavigate}
             />
